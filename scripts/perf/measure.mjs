@@ -132,6 +132,8 @@ const APPS = [
   { id: 'encyclopedia', tile: 'A&J Encyclopedia', root: () => document.querySelector('.lex') },
   { id: 'mikvah', tile: 'Calendar', root: () => document.querySelector('.mk-root') },
 ]
+// --apps things,owe: time only these (in this order of the list above), for a re-run of touched screens.
+const RUN_APPS = args.apps ? APPS.filter((a) => args.apps.split(',').includes(a.id)) : APPS
 const BACK_LABELS = ['Back to the launcher', 'Back to home', 'Home']
 const homeFind = () => __hl.tile('Things')
 
@@ -195,7 +197,7 @@ async function oneRun(browser, origin) {
     return page.evaluate(`window.__done.then(([f, s]) => [Math.max(0, f - window.__t0), s - window.__t0])`)
   }
 
-  for (const app of APPS) {
+  for (const app of RUN_APPS) {
     await page.waitForTimeout(600)
     const tileSrc = `() => __hl.tile(${JSON.stringify(app.tile)})`
     const [o1, o2] = await tap(tileSrc, app.root.toString())

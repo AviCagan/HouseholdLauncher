@@ -18,6 +18,9 @@
   on screen and fully opaque:
     first   a phone that has signed in but has never loaded data on this build
     next    the launch after that (what a phone does every morning)
+
+  With --calendar 1, also: right after the next launch's home screen, a tap
+  on the Calendar tile until its Today card is on screen (calendar).
 */
 import { chromium } from 'playwright'
 import http from 'node:http'
@@ -32,6 +35,7 @@ const SAMPLE = JSON.parse(readFileSync(args.sample ?? 'sample-db.json', 'utf8'))
 const RUNS = Number(args.runs ?? 5)
 const LATENCY = Number(args.latency ?? 150)
 const HOST = args.host ?? 'sampleproj.supabase.co'
+const CAL = args.calendar === '1'
 const BASE = '/HouseholdLauncher/'
 const ME = '11111111-1111-4111-8111-111111111111'
 const OTHER = '22222222-2222-4222-8222-222222222222'
@@ -120,8 +124,22 @@ async function oneRun(browser, origin) {
   const first = await launch(page, origin)
   await page.waitForTimeout(2500) // long enough for a saved copy to be written, if the build keeps one
   const next = await launch(page, origin)
+  let calendar
+  if (CAL) {
+    const t0 = await page.evaluate(() => {
+      const b = [...document.querySelectorAll('button')].find((x) => x.getAttribute('aria-label') === 'Calendar')
+      b.click()
+      return performance.now()
+    })
+    await page.waitForFunction(
+      () => [...document.querySelectorAll('.mk div')].some((el) => el.offsetParent !== null && /^TODAY · /.test(el.textContent ?? '') && el.children.length === 0),
+      null,
+      { polling: 'raf', timeout: 30000 },
+    )
+    calendar = (await page.evaluate(() => performance.now())) - t0
+  }
   await context.close()
-  return { first, next }
+  return { first, next, calendar }
 }
 
 const med = (xs) => {
@@ -139,6 +157,6 @@ for (let i = 0; i < RUNS; i++) {
 }
 await browser.close()
 servers.forEach((s) => s.close())
-const out = DISTS.map((dist, d) => ({ dist, latencyMs: LATENCY, runs: RUNS, median_ms: { first: med(results[d].map((r) => r.first)), next: med(results[d].map((r) => r.next)) }, raw: results[d] }))
+const out = DISTS.map((dist, d) => ({ dist, latencyMs: LATENCY, runs: RUNS, median_ms: { first: med(results[d].map((r) => r.first)), next: med(results[d].map((r) => r.next)), ...(CAL ? { calendar: med(results[d].map((r) => r.calendar)) } : {}) }, raw: results[d] }))
 if (args.out) writeFileSync(args.out, JSON.stringify(out, null, 2))
-for (const o of out) console.log(`${path.basename(o.dist)}  latency ${LATENCY} ms  first ${o.median_ms.first} ms  next ${o.median_ms.next} ms`)
+for (const o of out) console.log(`${path.basename(o.dist)}  latency ${LATENCY} ms  first ${o.median_ms.first} ms  next ${o.median_ms.next} ms${CAL ? `  calendar ${o.median_ms.calendar} ms` : ''}`)
