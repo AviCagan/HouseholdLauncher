@@ -1,0 +1,55 @@
+/*
+  The two home tiles that follow the phone's dark mode, like the apps they
+  open (Meals' menu card and the Owe & Owed ledger): the same paper by night.
+  The other tiles keep their one look, as their apps do.
+*/
+.tile-meals {
+  --tm-paper: #fbf4e6;
+  --tm-ink: #3b2418;
+  --tm-red: #a3341f;
+}
+.tile-owe {
+  --to-paper: #eef5e6;
+  --to-ink: #17331f;
+  --to-rule: #c9dcbd;
+  --to-margin: #c0504d;
+  --to-in: #1f7a3a;
+  --to-out: #b8402f;
+  --to-dim: #48614f;
+  --to-edge: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .tile-meals {
+    --tm-paper: #1b1510;
+    --tm-ink: #f1e4cf;
+    --tm-red: #e5806a;
+  }
+  :root:not([data-theme='light']) .tile-owe {
+    --to-paper: #101812;
+    --to-ink: #dfe9d9;
+    --to-rule: #1e2d22;
+    --to-margin: #7a3a36;
+    --to-in: #6fcf8a;
+    --to-out: #f08f7c;
+    --to-dim: #9db3a2;
+    --to-edge: #22342a;
+  }
+}
+:root[data-theme='dark'] .tile-meals,
+:root[data-theme='oled'] .tile-meals {
+  --tm-paper: #1b1510;
+  --tm-ink: #f1e4cf;
+  --tm-red: #e5806a;
+}
+:root[data-theme='dark'] .tile-owe,
+:root[data-theme='oled'] .tile-owe {
+  --to-paper: #101812;
+  --to-ink: #dfe9d9;
+  --to-rule: #1e2d22;
+  --to-margin: #7a3a36;
+  --to-in: #6fcf8a;
+  --to-out: #f08f7c;
+  --to-dim: #9db3a2;
+  --to-edge: #22342a;
+}

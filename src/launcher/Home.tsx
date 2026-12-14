@@ -20,6 +20,7 @@ import {
   wordTile,
 } from './homeTiles'
 import { describeQuickAdd, parseQuickAdd, type QuickAdd } from './quickAdd'
+import './home.css'
 
 /**
  * The launcher home screen (approved design, Dec 14: "Home with live tiles").
@@ -285,14 +286,29 @@ interface TileProps {
 }
 
 /** The button every tile is: fixed height, its own look, prefetch on press. */
-function TileButton({ tile, onOpen, style, label, children }: { tile: LauncherTile; onOpen: () => void; style: CSSProperties; label: string; children: ReactNode }) {
+function TileButton({
+  tile,
+  onOpen,
+  style,
+  label,
+  className,
+  children,
+}: {
+  tile: LauncherTile
+  onOpen: () => void
+  style: CSSProperties
+  label: string
+  /** The tile's own look, where it follows dark mode (home.css). */
+  className?: string
+  children: ReactNode
+}) {
   return (
     <button
       type="button"
       onPointerDown={() => prefetchApp(tile.app.id)}
       onClick={onOpen}
       aria-label={label}
-      className="press flex flex-col justify-between overflow-hidden text-left"
+      className={`press flex flex-col justify-between overflow-hidden text-left${className ? ` ${className}` : ''}`}
       style={{ height: 116, boxSizing: 'border-box', padding: '13px 14px', opacity: tile.supported ? 1 : 0.62, ...style }}
     >
       {children}
@@ -369,11 +385,12 @@ function MealsTile({ tile, now, onOpen }: TileProps) {
       tile={tile}
       onOpen={onOpen}
       label={`Meals. Tonight: ${line ?? 'nothing planned'}`}
-      style={{ borderRadius: 4, color: '#3b2418', background: '#fbf4e6', border: '3px double #3b2418' }}
+      className="tile-meals"
+      style={{ borderRadius: 4, color: 'var(--tm-ink)', background: 'var(--tm-paper)', border: '3px double var(--tm-ink)' }}
     >
       <span style={{ font: "800 19px Fraunces, Georgia, serif" }}>{tile.app.name}</span>
       <span>
-        <span className="block" style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.16em', color: '#a3341f' }}>TONIGHT</span>
+        <span className="block" style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.16em', color: 'var(--tm-red)' }}>TONIGHT</span>
         <span className="block" style={{ font: "700 15px Fraunces, Georgia, serif", lineHeight: 1.25, ...clamp(2), fontStyle: line ? 'normal' : 'italic', opacity: line ? 1 : 0.75 }}>
           {line ?? 'Nothing planned yet'}
         </span>
@@ -390,21 +407,23 @@ function OweTileView({ tile, onOpen }: TileProps) {
       tile={tile}
       onOpen={onOpen}
       label={`Owe and Owed. ${o.big} ${o.line}`}
+      className="tile-owe"
       style={{
         borderRadius: 6,
-        color: '#17331f',
-        backgroundColor: '#eef5e6',
-        backgroundImage: 'linear-gradient(transparent 21px, #c9dcbd 22px)',
+        color: 'var(--to-ink)',
+        backgroundColor: 'var(--to-paper)',
+        backgroundImage: 'linear-gradient(transparent 21px, var(--to-rule) 22px)',
         backgroundSize: '100% 22px',
-        borderLeft: '3px double #c0504d',
+        borderLeft: '3px double var(--to-margin)',
+        boxShadow: 'inset 0 0 0 1px var(--to-edge)',
       }}
     >
       <span style={{ font: "700 16px 'Courier Prime', monospace" }}>{tile.app.name}</span>
       <span>
-        <span className="block" style={{ font: "700 22px 'Courier Prime', monospace", color: o.tone === 'out' ? '#b8402f' : o.tone === 'in' ? '#1f7a3a' : '#48614f' }}>
+        <span className="block" style={{ font: "700 22px 'Courier Prime', monospace", color: o.tone === 'out' ? 'var(--to-out)' : o.tone === 'in' ? 'var(--to-in)' : 'var(--to-dim)' }}>
           {o.big}
         </span>
-        <span className="block" style={{ fontSize: 12, fontWeight: 600, color: '#48614f', lineHeight: 1.3, ...clamp(2) }}>{o.line}</span>
+        <span className="block" style={{ fontSize: 12, fontWeight: 600, color: 'var(--to-dim)', lineHeight: 1.3, ...clamp(2) }}>{o.line}</span>
       </span>
     </TileButton>
   )

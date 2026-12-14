@@ -2,9 +2,12 @@
   Owe & Owed — the ledger (approved Dec 14 mockup, "Owe.dc.html").
 
   Green-ruled account paper with a double red margin, entries on cream cards,
-  amounts in a typewriter face, today's settlements stamped PAID. The paper
-  and ink are fixed rather than themed: a ledger is light in a dark room too,
-  the same way the Meals menu and the Encyclopedia's page are.
+  amounts in a typewriter face, today's settlements stamped PAID.
+
+  At night (the phone's dark mode, or a dark theme chosen in settings) it is
+  the same ledger with the lamp off: green-black paper, faint rules, a dull
+  red margin, cards a shade above the page and the ink turned pale. Every
+  colour below goes through a variable, so the two only differ here.
 */
 .owe-ledger {
   --o-ink: #1c2f22;
@@ -17,6 +20,18 @@
   --o-rule: #c7dbb8;
   --o-margin: #d9817c;
   --o-faded: #8a9a8e;
+  --o-shadow: rgb(28 47 34 / 0.25);
+  --o-stamp: #c0392b;
+  --o-bar: #1c2f22;
+  --o-bar-edge: transparent;
+  --o-bar-shadow: rgb(28 47 34 / 0.3);
+  --o-dir-bg: #2f4a37;
+  --o-dir-ink: #b9e6c4;
+  --o-field-bg: #2a4232;
+  --o-field-ink: #eef4e4;
+  --o-field-hint: rgb(238 244 228 / 0.55);
+  --o-add-bg: #7fd18f;
+  --o-add-ink: #1c2f22;
   color: var(--o-ink);
   font-family: Inter, system-ui, sans-serif;
   line-height: 1.25;
@@ -26,6 +41,68 @@
     linear-gradient(transparent 27px, var(--o-rule) 27px 28px);
   background-size: 100% 100%, 100% 28px;
   background-attachment: local;
+  color-scheme: light;
+}
+
+/* The ledger at night. Same values twice: the phone's setting, and a dark theme chosen in settings. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .owe-ledger {
+    --o-ink: #dfe9d9;
+    --o-paper: #101812;
+    --o-card: #18231b;
+    --o-dim: #9db3a2;
+    --o-note: #8aa290;
+    --o-green: #6fcf8a;
+    --o-red: #f08f7c;
+    --o-rule: #1e2d22;
+    --o-margin: #7a3a36;
+    --o-faded: #66786b;
+    --o-shadow: rgb(0 0 0 / 0.55);
+    --o-stamp: #e2715f;
+    --o-bar: #1b2b20;
+    --o-bar-edge: #34503d;
+    --o-bar-shadow: rgb(0 0 0 / 0.55);
+    --o-dir-bg: #2a4232;
+    --o-dir-ink: #b9e6c4;
+    --o-field-bg: #24382a;
+    --o-field-ink: #e6f0e0;
+    --o-field-hint: rgb(230 240 224 / 0.5);
+    --o-add-bg: #6fcf8a;
+    --o-add-ink: #0f1a12;
+    color-scheme: dark;
+  }
+}
+:root[data-theme='dark'] .owe-ledger,
+:root[data-theme='oled'] .owe-ledger {
+  --o-ink: #dfe9d9;
+  --o-paper: #101812;
+  --o-card: #18231b;
+  --o-dim: #9db3a2;
+  --o-note: #8aa290;
+  --o-green: #6fcf8a;
+  --o-red: #f08f7c;
+  --o-rule: #1e2d22;
+  --o-margin: #7a3a36;
+  --o-faded: #66786b;
+  --o-shadow: rgb(0 0 0 / 0.55);
+  --o-stamp: #e2715f;
+  --o-bar: #1b2b20;
+  --o-bar-edge: #34503d;
+  --o-bar-shadow: rgb(0 0 0 / 0.55);
+  --o-dir-bg: #2a4232;
+  --o-dir-ink: #b9e6c4;
+  --o-field-bg: #24382a;
+  --o-field-ink: #e6f0e0;
+  --o-field-hint: rgb(230 240 224 / 0.5);
+  --o-add-bg: #6fcf8a;
+  --o-add-ink: #0f1a12;
+  color-scheme: dark;
+}
+/* OLED: the page goes true black, like every other app. */
+:root[data-theme='oled'] .owe-ledger {
+  --o-paper: #000000;
+  --o-card: #0c140e;
+  --o-rule: #17231b;
 }
 .owe-ledger .owe-type { font-family: 'Courier Prime', ui-monospace, monospace; font-weight: 700; }
 .owe-ledger .owe-back {
@@ -39,7 +116,7 @@
   background: var(--o-card);
   border: 1.5px solid var(--o-ink);
   border-radius: 4px;
-  box-shadow: 2px 3px 0 rgb(28 47 34 / 0.25);
+  box-shadow: 2px 3px 0 var(--o-shadow);
 }
 .owe-ledger .owe-row {
   background: var(--o-card);
@@ -56,11 +133,11 @@
   top: 50%;
   transform: translateY(-50%) rotate(-12deg);
   padding: 2px 10px;
-  border: 3px double #c0392b;
+  border: 3px double var(--o-stamp);
   border-radius: 6px;
   font: 700 20px 'Courier Prime', ui-monospace, monospace;
   letter-spacing: 0.12em;
-  color: #c0392b;
+  color: var(--o-stamp);
   opacity: 0.85;
   pointer-events: none;
 }
@@ -95,16 +172,16 @@
   gap: 8px;
   padding: 8px;
   border-radius: 26px;
-  background: var(--o-ink);
-  box-shadow: 0 6px 18px rgb(28 47 34 / 0.3);
+  background: var(--o-bar);
+  box-shadow: inset 0 0 0 1px var(--o-bar-edge), 0 6px 18px var(--o-bar-shadow);
 }
 .owe-ledger .owe-dir {
   height: 44px;
   padding: 0 12px;
   border-radius: 22px;
   border: 0;
-  background: #2f4a37;
-  color: #b9e6c4;
+  background: var(--o-dir-bg);
+  color: var(--o-dir-ink);
   font: 800 12px Inter, system-ui, sans-serif;
 }
 .owe-ledger .owe-field {
@@ -113,19 +190,19 @@
   outline: 0;
   border-radius: 22px;
   padding: 0 12px;
-  background: #2a4232;
-  color: var(--o-paper);
+  background: var(--o-field-bg);
+  color: var(--o-field-ink);
   font: 600 15px Inter, system-ui, sans-serif;
 }
 .owe-ledger .owe-field.owe-type { font: 700 15px 'Courier Prime', ui-monospace, monospace; }
-.owe-ledger .owe-field::placeholder { color: rgb(238 244 228 / 0.55); }
+.owe-ledger .owe-field::placeholder { color: var(--o-field-hint); }
 .owe-ledger .owe-add {
   width: 44px;
   height: 44px;
   border-radius: 22px;
   border: 0;
-  background: #7fd18f;
-  color: var(--o-ink);
+  background: var(--o-add-bg);
+  color: var(--o-add-ink);
 }
 .owe-ledger .owe-suggest {
   border-radius: 999px;

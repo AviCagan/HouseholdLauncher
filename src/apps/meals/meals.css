@@ -295,6 +295,7 @@
   --mm-day: #7a5a45;
   --mm-red: #a3341f;
   --mm-rule: #b89b84;
+  --mm-scrim: rgb(59 36 24 / 0.3);
 
   --m-paper: var(--mm-paper);
   --m-card: var(--mm-card);
@@ -315,6 +316,56 @@
   background-image: none;
   font-family: Inter, system-ui, sans-serif;
   color-scheme: light;
+}
+/*
+  The menu at night (the phone's dark mode, or a dark theme chosen in
+  settings): the same card by candlelight — warm near-black stock, pale ink,
+  the red lifted so it still reads, rules a shade above the page. Same values
+  twice, as everywhere in the launcher; OLED takes the page to true black.
+*/
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .meals.meals-menu {
+    --mm-paper: #1b1510;
+    --mm-card: #241c15;
+    --mm-ink: #f1e4cf;
+    --mm-dim: #c9ab90;
+    --mm-day: #b8987c;
+    --mm-red: #e5806a;
+    --mm-rule: #5e4a39;
+    --mm-scrim: rgb(0 0 0 / 0.5);
+    --m-card-2: #2b2119;
+    --m-ink-faint: #8c7461;
+    --m-tomato-soft: #4a2a20;
+    --m-butter-soft: #463a1e;
+    --m-mint-soft: #22362a;
+    --m-berry-soft: #352a3d;
+    --m-sky-soft: #22303b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme='dark'] .meals.meals-menu,
+:root[data-theme='oled'] .meals.meals-menu {
+  --mm-paper: #1b1510;
+  --mm-card: #241c15;
+  --mm-ink: #f1e4cf;
+  --mm-dim: #c9ab90;
+  --mm-day: #b8987c;
+  --mm-red: #e5806a;
+  --mm-rule: #5e4a39;
+  --mm-scrim: rgb(0 0 0 / 0.5);
+  --m-card-2: #2b2119;
+  --m-ink-faint: #8c7461;
+  --m-tomato-soft: #4a2a20;
+  --m-butter-soft: #463a1e;
+  --m-mint-soft: #22362a;
+  --m-berry-soft: #352a3d;
+  --m-sky-soft: #22303b;
+  color-scheme: dark;
+}
+:root[data-theme='oled'] .meals.meals-menu {
+  --mm-paper: #000000;
+  --mm-card: #0f0b08;
+  --m-card-2: #17110d;
 }
 .meals-menu .mm-serif { font-family: Fraunces, Georgia, serif; }
 .meals-menu .mm-sub { font: italic 500 14px Fraunces, Georgia, serif; color: var(--mm-dim); }

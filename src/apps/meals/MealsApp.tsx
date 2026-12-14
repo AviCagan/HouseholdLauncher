@@ -244,7 +244,7 @@ function Fab({ open, onToggle, onPick }: { open: boolean; onToggle: () => void; 
               exit={{ opacity: 0 }}
               transition={{ duration: 0.15 }}
               onClick={onToggle}
-              style={{ background: 'rgb(59 36 24 / 0.3)' }}
+              style={{ background: 'var(--mm-scrim)' }}
             />
             {options.map((o, i) => (
               <motion.button
