@@ -10,6 +10,11 @@
   Only the latin files are referenced, on purpose: the packages' own CSS
   lists every script's file, and the service worker precaches every font file
   in the build.
+
+  Inter is also preloaded from the HTML (vite.config.ts): every word of the
+  first screen is set in it. Declaring the other faces only after the first
+  paint was tried and measured: no difference on a throttled phone profile,
+  so they stay here, simply.
 */
 @font-face {
   font-family: 'Inter';
@@ -18,6 +23,7 @@
   font-weight: 100 900;
   src: url('../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
 }
+
 /* Fraunces with its optical-size axis, as the approved Meals mockup used it
    (Google Fonts' opsz 9..144): the browser picks the cut for each size. */
 @font-face {

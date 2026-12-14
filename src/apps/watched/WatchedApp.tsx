@@ -1,3 +1,4 @@
+import { KeepTabs } from '@/components/shell/KeepAlive'
 import { useEffect, useRef, useState } from 'react'
 import '@fontsource/vt323/latin-400.css'
 import './watched.css'
@@ -142,20 +143,25 @@ export function WatchedApp() {
 
       <div className="min-h-0 flex-1 px-3 pb-3 pt-1 lg:mx-auto lg:w-full lg:max-w-[1040px]">
         <div className="tv-screen tv-poweron h-full">
-          <div key={tab} className="scroll-y relative z-0 h-full">
-            {notSetUp ? (
+          {/* Each channel is kept once tuned to, so changing channel is the
+              static burst over a ready picture rather than a rebuild (and a
+              channel keeps its scroll). Same look as before. */}
+          {notSetUp ? (
+            <div className="scroll-y relative z-0 h-full">
               <NoSignal
                 title="NOT SET UP YET"
                 hint="Watched needs its tables on the server first. Run supabase/021_watched.sql in the Supabase SQL editor, then come back."
               />
-            ) : (
-              <>
-                {tab === 'onair' && <OnAirTab />}
-                {tab === 'shelf' && <ShelfTab />}
-                {tab === 'watched' && <WatchedTab />}
-              </>
-            )}
-          </div>
+            </div>
+          ) : (
+            <KeepTabs
+              active={tab}
+              entrance="none"
+              className="relative z-0 h-full"
+              paneClassName="scroll-y absolute inset-0"
+              render={(key) => (key === 'onair' ? <OnAirTab /> : key === 'shelf' ? <ShelfTab /> : <WatchedTab />)}
+            />
+          )}
           {staticKey > 0 && <div key={staticKey} className="tv-static" aria-hidden />}
         </div>
       </div>
