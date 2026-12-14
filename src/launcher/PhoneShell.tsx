@@ -56,17 +56,27 @@ export function PhoneShell() {
     const cancel = prefetchWhenIdle(ids)
     const first = ids.filter((id) => !NEVER_WARM.has(id)).slice(0, MAX_WARM)
     let live = true
-    // Never in the way of the first paint: wait for idle, fetch, then build
-    // hidden in a later idle period.
-    const stopWait = whenIdle(() => {
-      Promise.all(first.map((id) => loadApp(id)))
-        .then(() => whenIdle(() => live && setWarm(first)))
-        .catch(() => {})
-    }, 1500)
+    let stopWarm: (() => void) | null = null
+    /*
+      The first tile is the likeliest tap, and a quick one can come a second
+      after launch: its code is fetched as soon as home's first frame is on
+      screen (two animation frames), not on the idle schedule the others
+      wait for. The warm apps are then built hidden at the next idle moment.
+    */
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => {
+        Promise.all(first.map((id) => loadApp(id)))
+          .then(() => {
+            if (live) stopWarm = whenIdle(() => live && setWarm(first), 200)
+          })
+          .catch(() => {})
+      })
+    })
     return () => {
       live = false
       cancel()
-      stopWait()
+      cancelAnimationFrame(raf)
+      stopWarm?.()
     }
   }, [homeKey])
 

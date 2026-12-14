@@ -2,8 +2,11 @@
   Speed harness: how long the launcher takes to show home, open each app, go
   back, reopen it, and switch tabs — in headless Chrome, on made-up data.
 
-    node scripts/perf/measure.mjs --dist dist --sample /tmp/sample.json \
-      --label after --runs 5 --out /tmp/after.json
+    node scripts/perf/measure.mjs --dist before-dist,after-dist --sample /tmp/sample.json \
+      --runs 5 --out /tmp/result.json
+
+  Several builds (comma-separated) are run interleaved — one run of each in
+  turn — so a busy, shared machine slows them all alike.
 
   The build must be a local-only one (VITE_LOCAL_ONLY=1): the harness never
   talks to a backend. Before each run it puts the sample database into a
@@ -33,7 +36,7 @@ import path from 'node:path'
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, cur, i, all) => (cur.startsWith('--') ? [...acc, [cur.slice(2), all[i + 1]]] : acc), []),
 )
-const DIST = path.resolve(args.dist ?? 'dist')
+const DISTS = (args.dist ?? 'dist').split(',').map((d) => path.resolve(d))
 const SAMPLE = readFileSync(args.sample ?? 'sample-db.json', 'utf8')
 const RUNS = Number(args.runs ?? 5)
 const LABEL = args.label ?? 'run'
@@ -43,7 +46,7 @@ const ME = '11111111-1111-4111-8111-111111111111'
 
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' }
 
-function serve() {
+function serve(DIST) {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x')
     if (url.pathname === `${BASE}__seed`) {
@@ -225,22 +228,31 @@ const median = (xs) => {
   return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2
 }
 
-const server = await serve()
-const origin = `http://127.0.0.1:${server.address().port}`
 const browser = await chromium.launch({ executablePath: args.chrome ?? '/usr/bin/google-chrome', args: ['--no-sandbox', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run', '--disable-default-apps'] })
-const runs = []
-const errors = new Set()
+const servers = await Promise.all(DISTS.map(serve))
+const runs = DISTS.map(() => [])
+const errors = DISTS.map(() => new Set())
 for (let i = 0; i < RUNS; i++) {
-  const r = await oneRun(browser, origin)
-  runs.push(r.out)
-  r.errors.forEach((e) => errors.add(e))
+  for (let d = 0; d < DISTS.length; d++) {
+    const r = await oneRun(browser, `http://127.0.0.1:${servers[d].address().port}`)
+    runs[d].push(r.out)
+    r.errors.forEach((e) => errors[d].add(e))
+  }
   process.stderr.write(`${LABEL} run ${i + 1}/${RUNS} done\n`)
 }
 await browser.close()
-server.close()
+servers.forEach((s) => s.close())
 
-const keys = Object.keys(runs[0])
-const summary = Object.fromEntries(keys.map((k) => [k, Math.round(median(runs.map((r) => r[k])))]))
-const result = { label: LABEL, runs: RUNS, throttle: THROTTLE, median_ms: summary, raw: runs, pageErrors: [...errors] }
+const result = DISTS.map((dist, d) => {
+  const keys = Object.keys(runs[d][0])
+  return {
+    dist,
+    runs: RUNS,
+    throttle: THROTTLE,
+    median_ms: Object.fromEntries(keys.map((k) => [k, Math.round(median(runs[d].map((r) => r[k])))])),
+    raw: runs[d],
+    pageErrors: [...errors[d]],
+  }
+})
 if (args.out) writeFileSync(args.out, JSON.stringify(result, null, 2))
-console.log(JSON.stringify({ label: LABEL, median_ms: summary, pageErrors: [...errors] }, null, 2))
+console.log(JSON.stringify(result.map(({ dist, median_ms, pageErrors }) => ({ dist: path.basename(dist), median_ms, pageErrors })), null, 2))
