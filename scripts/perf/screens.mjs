@@ -3,7 +3,7 @@
   approved mockups' size (390x844), for comparing against them.
 
     node scripts/perf/screens.mjs --dist dist --sample /tmp/sample.json --out /tmp/shots \
-      [--steps home,things,things:Shopping,meals,owe,mikvah] [--dark]
+      [--steps home,things,things:Shopping,meals,owe,mikvah] [--dark] [--width 1280 --height 800]
 
   A step is an app's home-screen tile name or id, optionally ":Tab" to tap a
   tab (a nav button whose text starts with it) after opening.
@@ -37,7 +37,7 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r))
 const origin = `http://127.0.0.1:${server.address().port}`
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--disable-background-networking'] })
-const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, serviceWorkers: 'block', colorScheme: args.dark ? 'dark' : 'light' })
+const context = await browser.newContext({ viewport: { width: Number(args.width ?? 390), height: Number(args.height ?? 844) }, deviceScaleFactor: 2, serviceWorkers: 'block', colorScheme: args.dark ? 'dark' : 'light' })
 const page = await context.newPage()
 page.on('pageerror', (e) => console.error('pageerror:', String(e)))
 await page.goto(`${origin}${BASE}__seed`)
