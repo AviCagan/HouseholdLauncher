@@ -9,9 +9,10 @@ import { fire } from '@/lib/haptics'
  * reaching for the screen again. This is the "easy add" requirement.
  *
  * Drawn as the approved Dec 14 add row: a soft rounded field with a round
- * accent button at its end. The urgency dot is optional: the To-do and
- * Shopping rows in the design leave it out (urgency comes from the words —
- * "urgent", "asap" — or the item's editor).
+ * accent button at its end. The urgency dot sits just before that button,
+ * small: a hollow ring for low, a dot for medium, a larger red dot for
+ * urgent. Words still count too — "urgent" or "asap" in the text makes an
+ * item urgent whatever the dot says (each row's onSubmit reads them).
  */
 
 const URGENCY_COLORS: Record<Urgency, string> = {
@@ -68,26 +69,6 @@ export function QuickAdd({
     >
       {leading}
 
-      {showUrgency && (
-        <button
-          onClick={cycleUrgency}
-          aria-label={`Urgency: ${URGENCY_META[urgency].label}. Tap to change.`}
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-full"
-          style={{
-            background: `color-mix(in oklab, ${URGENCY_COLORS[urgency]} 22%, transparent)`,
-            border: `1.5px solid ${URGENCY_COLORS[urgency]}`,
-          }}
-        >
-          <span
-            className="block rounded-full"
-            style={{
-              width: 5 + urgency * 3,
-              height: 5 + urgency * 3,
-              background: URGENCY_COLORS[urgency],
-            }}
-          />
-        </button>
-      )}
 
       <input
         ref={inputRef}
@@ -107,6 +88,30 @@ export function QuickAdd({
         className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-[var(--text-faint)]"
         style={{ border: 0, font: '600 15px Inter, system-ui, sans-serif', color: 'var(--text)' }}
       />
+
+      {showUrgency && (
+        <button
+          type="button"
+          onPointerDown={(e) => e.preventDefault() /* keep the keyboard up */}
+          onClick={cycleUrgency}
+          aria-label={`Urgency: ${URGENCY_META[urgency].label}. Tap to change.`}
+          className="grid shrink-0 place-items-center"
+          style={{ width: 28, height: 36, border: 0, background: 'transparent', padding: 0 }}
+        >
+          <span
+            aria-hidden
+            className="block rounded-full"
+            style={{
+              width: urgency === 2 ? 11 : 9,
+              height: urgency === 2 ? 11 : 9,
+              boxSizing: 'border-box',
+              background: urgency === 0 ? 'transparent' : URGENCY_COLORS[urgency],
+              border: urgency === 0 ? `1.5px solid ${URGENCY_COLORS[0]}` : 0,
+              boxShadow: urgency === 2 ? `0 0 0 3px color-mix(in oklab, ${URGENCY_COLORS[2]} 22%, transparent)` : undefined,
+            }}
+          />
+        </button>
+      )}
 
       <button
         onClick={commit}

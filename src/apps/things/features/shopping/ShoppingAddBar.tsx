@@ -11,6 +11,7 @@ import { newId } from '@/data/adapter'
 import type { Urgency } from '@/data/types'
 import { toast } from 'sonner'
 import { splitQuantity, storeShort } from './shoppingView'
+import { urgentWords } from '@/launcher/quickAdd'
 
 /** Quick-add carrying a store chip, so items land in the right group as typed. */
 export function ShoppingAddBar() {
@@ -125,7 +126,6 @@ export function ShoppingAddBar() {
       </AnimatePresence>
 
       <QuickAdd
-        showUrgency={false}
         placeholder={store?.is_online ? `Add or paste a link to ${store.name}…` : 'Add an item… “2 avocados”'}
         onSubmit={async (title: string, urgency: Urgency) => {
           // Online stores can carry a product link, the same way wishlist
@@ -151,8 +151,10 @@ export function ShoppingAddBar() {
             })
             return
           }
-          const { title: name, quantity } = splitQuantity(title)
-          await dataActions.addShoppingItem(name, urgency, storeId, profileId, quantity)
+          // "milk asap" → urgent, whatever the dot says; then "2 avocados" → 2.
+          const words = urgentWords(title)
+          const { title: name, quantity } = splitQuantity(words.title)
+          await dataActions.addShoppingItem(name, words.urgent ? 2 : urgency, storeId, profileId, quantity)
         }}
         leading={
           <button

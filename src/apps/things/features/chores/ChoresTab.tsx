@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ThingsRail } from '../settings/ThingsRail'
+import { ActivityBell } from '../activity/ActivityBell'
 import { Screen, Section, EmptyState } from '@/components/shell/Screen'
 import { ListRow } from '@/components/primitives/ListRow'
 import { Icon } from '@/components/primitives/Icon'
@@ -52,7 +52,12 @@ export function ChoresTab() {
     profiles.find((p) => p.id === id)?.display_name ?? 'Someone'
 
   return (
-    <Screen title="Chores" count={active.length} action={<ThingsRail />}>
+    <Screen title="Chores" count={active.length} action={
+        // The laptop's strip along the top has the bell already.
+        <span className="lg:hidden">
+          <ActivityBell />
+        </span>
+      }>
       <SortBar
         tab="chores"
         options={[

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { motion } from 'motion/react'
 import { QuickAdd } from '@/components/shell/QuickAdd'
 import { KeepTabs } from '@/components/shell/KeepAlive'
@@ -18,6 +18,7 @@ import { ActivityBell, ActivitySheet } from './features/activity/ActivityBell'
 import { DeadlinePromptHost } from './features/todos/DeadlinePrompt'
 import { Tour, tourSeen } from '@/components/shell/Tour'
 import { SettingsSheet } from './features/settings/SettingsSheet'
+import { ThingsGear } from './features/settings/ThingsGear'
 import { Icon, type IconName } from '@/components/primitives/Icon'
 import { fire } from '@/lib/haptics'
 import { dataActions } from '@/store/useData'
@@ -25,7 +26,7 @@ import { useProfile } from '@/store/useProfile'
 import { TABS, useUI } from '@/store/useUI'
 import { useLauncher } from '@/store/useLauncher'
 import { useDesktop } from '@/lib/useDesktop'
-import type { TabKey } from '@/data/types'
+import type { TabKey, Urgency } from '@/data/types'
 import './things.css'
 import { useNanoScreen } from '@/launcher/nano/context'
 
@@ -108,15 +109,15 @@ export function ThingsApp() {
             onDone={() => setPendingDeadline(null)}
           />
           <QuickAdd
-            showUrgency={false}
             placeholder="Add a to-do… try “dentist friday”"
             onSubmit={async (text, urgency) => {
-              // "dentist friday" → "Dentist", due Friday; "urgent" in the
-              // words makes it urgent. Same matcher as the home screen's line.
+              // "dentist friday" → "Dentist", due Friday; "urgent" or "asap"
+              // in the words makes it urgent whatever the dot says. Same
+              // matcher as the home screen's line.
               const q = parseQuickAdd(text)
               const parsed = q?.kind === 'todos' ? q : null
               const title = parsed ? parsed.title : text
-              const level = parsed && parsed.urgency > urgency ? normalizeUrgency(parsed.urgency) : urgency
+              const level: Urgency = parsed && normalizeUrgency(parsed.urgency) === 2 ? 2 : urgency
               const id = await dataActions.addTodo(title, level, profileId, parsed?.dueAt ?? null)
               if (id && !parsed?.dueAt) setPendingDeadline({ id, title })
             }}
@@ -163,7 +164,11 @@ export function ThingsApp() {
   )
 
   return (
-    <div className="things relative flex h-full flex-col overflow-hidden">
+    <div
+      className="things relative flex h-full flex-col overflow-hidden"
+      // Each tab's header leaves the right-hand corner to the one gear (phone only).
+      style={{ '--screen-head-reserve': desktop ? '0px' : '48px' } as CSSProperties}
+    >
       {/* Laptop: the dock's four tabs become a strip along the top, with
           the rail beside them and the add bar underneath — one place to
           look, nothing floating over the list. */}
@@ -211,6 +216,9 @@ export function ThingsApp() {
           <div className="max-w-[760px] pt-3">{addBar}</div>
         </div>
       )}
+
+      {/* Phone: one gear, top right, the same on every list. */}
+      {!desktop && <ThingsGear />}
 
       <div className="relative min-h-0 flex-1">
         <KeepTabs

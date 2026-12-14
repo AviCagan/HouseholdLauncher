@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { describeQuickAdd, parseQuickAdd } from './quickAdd'
+import { parseCommand } from '../../supabase/functions/add/parse'
+import { describeQuickAdd, parseQuickAdd, urgentWords } from './quickAdd'
 
 const NOW = new Date(2026, 0, 4, 18, 30) // a Sunday
 const opts = { stores: ['Corner Market', 'Mega Mart'], now: NOW }
@@ -54,5 +55,30 @@ describe('parseQuickAdd — the home screen line', () => {
   it('says where it went', () => {
     expect(describeQuickAdd({ kind: 'debt', direction: 'owed_to_us', name: 'Sam', cents: 2000, reason: null })).toBe('Sam owes you $20.00')
     expect(describeQuickAdd({ kind: 'shopping_items', title: 'Milk', urgency: 1, store: 'Corner Market' })).toBe('“Milk” added to Shopping · Corner Market')
+  })
+})
+
+describe('urgentWords — the Shopping row’s "asap"', () => {
+  it('makes an item urgent and takes the word out of its title', () => {
+    expect(urgentWords('milk asap')).toEqual({ title: 'milk', urgent: true })
+    expect(urgentWords('Urgent: batteries')).toEqual({ title: 'batteries', urgent: true })
+    expect(urgentWords('2 avocados right away')).toEqual({ title: '2 avocados', urgent: true })
+  })
+
+  it('leaves everything else exactly as typed', () => {
+    expect(urgentWords('Oat milk, the big one')).toEqual({ title: 'Oat milk, the big one', urgent: false })
+    expect(urgentWords('importantly cheap')).toEqual({ title: 'importantly cheap', urgent: false })
+  })
+
+  it('agrees with the voice parser on which words are urgent', () => {
+    for (const text of ['eggs urgent', 'eggs urgently', 'eggs asap', 'eggs right away', 'eggs important', 'eggs', 'eggs soon']) {
+      expect(urgentWords(text).urgent).toBe(parseCommand(text, 'shopping')!.urgency === 2)
+    }
+  })
+
+  it('can be called again and again (no regex state left behind)', () => {
+    expect(urgentWords('a asap').urgent).toBe(true)
+    expect(urgentWords('b asap').urgent).toBe(true)
+    expect(urgentWords('c').urgent).toBe(false)
   })
 })

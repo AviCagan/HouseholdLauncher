@@ -41,6 +41,26 @@ function trailing<T>(text: string, match: (phrase: string) => T | null): { head:
   return null
 }
 
+/*
+  The voice parser's own urgent words (supabase/functions/add/parse.ts), for
+  the add rows that take their list from the tab they're on (Shopping): the
+  words make it urgent and leave the title, the same as spoken.
+*/
+const URGENT_WORDS = /\b(?:urgent|urgently|asap|right away|important)\b/gi
+
+/** "milk asap" → { title: 'milk', urgent: true }. Anything else comes back as it was. */
+export function urgentWords(text: string): { title: string; urgent: boolean } {
+  URGENT_WORDS.lastIndex = 0
+  if (!URGENT_WORDS.test(text)) {
+    URGENT_WORDS.lastIndex = 0
+    return { title: text, urgent: false }
+  }
+  URGENT_WORDS.lastIndex = 0
+  const title = text.replace(URGENT_WORDS, ' ').replace(/\s+/g, ' ').trim().replace(/^[,;:.!-]+\s*/, '').replace(/\s*[,;:.!?-]+$/, '').trim()
+  URGENT_WORDS.lastIndex = 0
+  return { title: title || text, urgent: true }
+}
+
 export function parseQuickAdd(
   raw: string,
   opts: { stores?: string[]; people?: { slug: string; name: string }[]; now?: Date } = {},

@@ -27,7 +27,9 @@ export function Screen({
   return (
     <div className="flex h-full flex-col">
       <header className="shrink-0 px-4 pt-[max(var(--safe-top),16px)] lg:px-6 lg:pt-5">
-        <div className="flex items-center justify-between gap-3">
+        {/* An app can keep a corner of the bar for a button of its own that
+            stays put across its tabs (Things' gear): --screen-head-reserve. */}
+        <div className="flex items-center justify-between gap-3" style={{ paddingRight: 'var(--screen-head-reserve, 0px)' }}>
           {/* min-w-0 so a long action keeps its own width and squeezes the
               title instead of wrapping itself onto two lines. */}
           <div className="flex min-w-0 items-baseline gap-2">
