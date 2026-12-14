@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
 import type { HapticEventName } from '@/data/types'
 import { setFeedbackSinks } from '@/lib/haptics'
 import { play, unlockAudio } from '@/lib/sound'
@@ -75,31 +74,30 @@ export function PulseLayer() {
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[100] overflow-hidden">
-      <AnimatePresence>
-        {ripples.map((r) => {
-          const s = STYLE[r.event] ?? STYLE.default
-          return (
-            <motion.span
-              key={r.id}
-              initial={{ opacity: 0.45, scale: 0.2 }}
-              animate={{ opacity: 0, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: s.duration, ease: [0.22, 1, 0.36, 1] }}
-              style={{
-                position: 'absolute',
-                left: r.x - s.size / 2,
-                top: r.y - s.size / 2,
-                width: s.size,
-                height: s.size,
-                borderRadius: '50%',
-                background: s.ring
-                  ? `radial-gradient(circle, transparent 55%, ${s.color} 70%, transparent 78%)`
-                  : `radial-gradient(circle, ${s.color} 0%, transparent 68%)`,
-              }}
-            />
-          )
-        })}
-      </AnimatePresence>
+      {/* A CSS animation rather than a JS one: this layer is on every screen
+          from the first paint, and the ripple is the same either way. Each
+          ripple removes itself after 700 ms, longer than any duration here. */}
+      {ripples.map((r) => {
+        const s = STYLE[r.event] ?? STYLE.default
+        return (
+          <span
+            key={r.id}
+            className="pulse-ripple"
+            style={{
+              position: 'absolute',
+              left: r.x - s.size / 2,
+              top: r.y - s.size / 2,
+              width: s.size,
+              height: s.size,
+              borderRadius: '50%',
+              animationDuration: `${s.duration}s`,
+              background: s.ring
+                ? `radial-gradient(circle, transparent 55%, ${s.color} 70%, transparent 78%)`
+                : `radial-gradient(circle, ${s.color} 0%, transparent 68%)`,
+            }}
+          />
+        )
+      })}
     </div>
   )
 }

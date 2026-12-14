@@ -14,6 +14,7 @@ import {
   type SignInSecurity,
 } from '@/lib/household'
 import { signOut } from '@/lib/supabase'
+import { clearCache } from '@/data/cache'
 import { useProfile } from '@/store/useProfile'
 import { isConfigured } from '@/lib/env'
 import { fire } from '@/lib/haptics'
@@ -104,6 +105,7 @@ export function GeneralSettings() {
             fire('warning')
             void (async () => {
               await useProfile.getState().clearProfile()
+              await clearCache()
               await signOut()
               // A full reload rather than resetting the stores by hand: every
               // one of them holds data from a session that no longer exists,

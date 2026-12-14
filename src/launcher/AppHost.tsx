@@ -1,16 +1,10 @@
-import { lazy, Suspense } from 'react'
-import { motion } from 'motion/react'
+import { Component, Suspense, use, type ErrorInfo, type ReactNode } from 'react'
 import { Icon } from '@/components/primitives/Icon'
 import { appById } from './registry'
 import { appSupportedHere, useHasApp } from '@/store/useMember'
 import { useLauncher } from '@/store/useLauncher'
 import { fire } from '@/lib/haptics'
-import { ThingsApp } from '@/apps/things/ThingsApp'
-import { OweApp } from '@/apps/owe/OweApp'
-import { MealsApp } from '@/apps/meals/MealsApp'
-import { EncyclopediaApp } from '@/apps/encyclopedia/EncyclopediaApp'
-import { WatchedApp } from '@/apps/watched/WatchedApp'
-import { InventoryApp } from '@/apps/inventory/InventoryApp'
+import { loadApp, peekApp } from './appModules'
 import { NanoButton } from './nano/NanoButton'
 
 /**
@@ -21,18 +15,21 @@ import { NanoButton } from './nano/NanoButton'
  * not exist any more, you might not be allowed to use it, or it might be
  * impossible on this device. Collapsing them into one "unavailable" screen is
  * what makes people retry the one case that will never work.
+ *
+ * Every app is its own chunk (see appModules.ts). When its code is already
+ * here — the usual case, since the home screen fetches it in idle time and on
+ * the press of a tile — it renders straight away; otherwise the app's own
+ * paper colour holds the screen for the moment the chunk takes.
  */
 
-/*
-  Med School is lazy too: it brings three typefaces of its own and is one
-  person's app, so nobody else should pay for it in the first load.
-*/
-const MedSchoolApp = lazy(() =>
-  import('@/apps/medschool/MedSchoolApp').then((m) => ({ default: m.MedSchoolApp })),
-)
-
-/* The calendar is lazy as well: private, for two people, and nobody else's load. */
-const MikvahApp = lazy(() => import('@/apps/mikvah/MikvahApp').then((m) => ({ default: m.MikvahApp })))
+/** What shows for the moment an app's code is still on its way: its own paper, no spinner. */
+const PAPER: Record<string, string> = {
+  things: 'var(--bg)',
+  meals: '#fbf4e6',
+  owe: '#eef4e4',
+  medschool: '#02060c',
+  watched: '#1b1410',
+}
 
 export function AppHost({ appId }: { appId: string }) {
   const app = appById(appId)
@@ -71,36 +68,59 @@ export function AppHost({ appId }: { appId: string }) {
 
   return (
     <>
-      {appId === 'things' && <ThingsApp />}
-      {/* Meals brings its own header, with its own way back — the flat frame
-          would look like a different app bolted on top of it. */}
-      {appId === 'meals' && <MealsApp />}
-      {/* Likewise the Encyclopedia: its title page is the header. */}
-      {appId === 'encyclopedia' && <EncyclopediaApp />}
-      {/* And Watched: it's a television, the cabinet is the frame. */}
-      {appId === 'watched' && <WatchedApp />}
-      {/* Inventory's header is its own: a stockroom sign, not the plain frame. */}
-      {appId === 'inventory' && <InventoryApp />}
-      {/* Med School draws its own world, header and all. */}
-      {appId === 'medschool' && (
-        <Suspense fallback={<div className="h-full" style={{ background: '#02060c' }} />}>
-          <MedSchoolApp />
+      <LoadFailed appId={appId} name={app.name}>
+        <Suspense fallback={<div className="h-full" style={{ background: PAPER[appId] ?? 'var(--bg)' }} />}>
+          {appId === 'owe' ? (
+            <AppFrame name={app.name} color={app.color} onBack={goHome}>
+              <AppBody appId={appId} />
+            </AppFrame>
+          ) : (
+            <AppBody appId={appId} />
+          )}
         </Suspense>
-      )}
-      {/* The calendar draws its own quiet header. */}
-      {appId === 'mikvah' && (
-        <Suspense fallback={<div className="h-full" />}>
-          <MikvahApp />
-        </Suspense>
-      )}
-      {appId === 'owe' && (
-        <AppFrame name={app.name} color={app.color} onBack={goHome}>
-          <OweApp />
-        </AppFrame>
-      )}
+      </LoadFailed>
       <NanoButton appId={appId} />
     </>
   )
+}
+
+/** The app itself: synchronous when its code is in, suspending only when it isn't. */
+function AppBody({ appId }: { appId: string }) {
+  const App = peekApp(appId) ?? use(loadApp(appId))
+  return <App />
+}
+
+/**
+ * A chunk that failed to arrive — offline on a first open, or a phone holding
+ * an index.html from before an update whose files are gone. Said plainly,
+ * with a retry that really fetches again (appModules forgets a failed load).
+ */
+class LoadFailed extends Component<{ appId: string; name: string; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch(err: unknown, info: ErrorInfo) {
+    console.error(`[app] ${this.props.appId} failed`, err, info.componentStack)
+  }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <Fallback
+        icon="grid"
+        title={`Couldn't open ${this.props.name}`}
+        hint="Check the connection and try again."
+        action={{
+          label: 'Try again',
+          run: () => {
+            loadApp(this.props.appId)
+              .catch(() => {})
+              .finally(() => this.setState({ failed: false }))
+          },
+        }}
+      />
+    )
+  }
 }
 
 /**
@@ -148,10 +168,12 @@ function Fallback({
   icon,
   title,
   hint,
+  action,
 }: {
   icon: Parameters<typeof Icon>[0]['name']
   title: string
   hint: string
+  action?: { label: string; run: () => void }
 }) {
   const goHome = useLauncher((s) => s.goHome)
   return (
@@ -163,17 +185,17 @@ function Fallback({
       <p className="max-w-[290px] text-[13.5px]" style={{ color: 'var(--text-dim)' }}>
         {hint}
       </p>
-      <motion.button
-        whileTap={{ scale: 0.96 }}
+      <button
         onClick={() => {
           fire('tap')
-          goHome()
+          if (action) action.run()
+          else goHome()
         }}
-        className="mt-2 rounded-full px-5 py-3 text-[15px] font-semibold text-white"
+        className="press mt-2 rounded-full px-5 py-3 text-[15px] font-semibold text-white"
         style={{ background: 'var(--accent)' }}
       >
-        Back to home
-      </motion.button>
+        {action ? action.label : 'Back to home'}
+      </button>
     </div>
   )
 }

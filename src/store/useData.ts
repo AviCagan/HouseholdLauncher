@@ -26,7 +26,17 @@ export type Recurrence =
   | { unit: Exclude<RecurrenceUnit, 'weekdays'>; count: number }
   | { unit: 'weekdays'; days: Weekday[] }
 import { fire } from '@/lib/haptics'
-import { scheduleCooldownReminder, cancelCooldownReminder } from '@/lib/notifications'
+import type { CacheSnapshot } from '@/data/cache'
+
+/*
+  The chore reminders live in lib/notifications, which also holds push
+  registration and with it the Supabase client. Imported on use rather than
+  up front, so the first screen doesn't wait for a library it doesn't need.
+*/
+const scheduleCooldownReminder = (chore: Chore) =>
+  import('@/lib/notifications').then((m) => m.scheduleCooldownReminder(chore)).catch(() => {})
+const cancelCooldownReminder = (id: string) =>
+  import('@/lib/notifications').then((m) => m.cancelCooldownReminder(id)).catch(() => {})
 
 type Collections = { [K in TableName]: TableMap[K][] }
 
@@ -66,8 +76,17 @@ interface DataState extends Collections {
    * picker, avatar row and "the other one" lookup reads it as such.
    */
   nano: (Profile & { role?: MemberRole; is_active?: boolean }) | null
+  /**
+   * When the rows on screen came from this phone's saved copy rather than the
+   * live load, the time that copy was saved; null once live data is in.
+   */
+  cachedAt: number | null
+  /** The saved copy's tile names, used only until the live rows arrive. */
+  cachedTileLooks: CacheSnapshot['tileLooks']
 
   init: () => Promise<void>
+  /** Show a saved copy at once. `ready` stays false: that means live data. */
+  hydrate: (snap: CacheSnapshot) => void
   setAdapter: (adapter: DataAdapter) => Promise<void>
   refetchAll: () => Promise<void>
   applyChange: (event: ChangeEvent) => void
@@ -101,6 +120,19 @@ export const useData = create<DataState>((set, get) => ({
   pendingCount: 0,
   missingTables: [],
   nano: null,
+  cachedAt: null,
+  cachedTileLooks: {},
+
+  hydrate(snap) {
+    const { people, nano } = splitAgents((snap.tables.profiles ?? []) as Profile[])
+    set({
+      ...(snap.tables as Partial<Collections>),
+      profiles: people,
+      nano: (snap.nano as DataState['nano']) ?? nano,
+      cachedAt: snap.savedAt,
+      cachedTileLooks: snap.tileLooks ?? {},
+    })
+  },
 
   async init() {
     await get().refetchAll()
@@ -160,6 +192,7 @@ export const useData = create<DataState>((set, get) => ({
       profiles: people,
       nano,
       missingTables: missing,
+      cachedAt: null,
     })
   },
 

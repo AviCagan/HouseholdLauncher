@@ -125,6 +125,8 @@ export function useTiles(): LauncherTile[] {
   const notifications = useData((s) => s.notifications)
   const mkSettings = useData((s) => s.mk_settings)
   const mkPartner = useData((s) => s.mk_partner)
+  const live = useData((s) => s.ready)
+  const cachedLooks = useData((s) => s.cachedTileLooks)
 
   return useMemo(() => {
     if (!member) return []
@@ -135,7 +137,9 @@ export function useTiles(): LauncherTile[] {
       unread.set(n.app_id, (unread.get(n.app_id) ?? 0) + 1)
     }
 
-    const looks = tileLook(member.id, mkSettings, mkPartner)
+    // Until the live rows are in, the calendar's tables aren't loaded (they are
+    // never in the saved copy), so the saved tile name stands in for them.
+    const looks = live ? tileLook(member.id, mkSettings, mkPartner) : (cachedLooks as ReturnType<typeof tileLook>)
     return APPS.filter((app) => memberCanUse(member, app.id, access))
       .map((app) => {
         const pref = prefs.find((p) => p.profile_id === member.id && p.app_id === app.id)
@@ -150,7 +154,7 @@ export function useTiles(): LauncherTile[] {
       })
       .sort((a, b) => a.sort - b.sort)
       .map(({ sort: _sort, ...tile }) => tile)
-  }, [member, access, prefs, notifications, mkSettings, mkPartner])
+  }, [member, access, prefs, notifications, mkSettings, mkPartner, live, cachedLooks])
 }
 
 // --- notifications ----------------------------------------------------------

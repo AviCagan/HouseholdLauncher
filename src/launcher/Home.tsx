@@ -4,6 +4,7 @@ import { useCurrentMember, useTiles, useUnreadCount, type LauncherTile } from '@
 import { useLauncher } from '@/store/useLauncher'
 import { fire } from '@/lib/haptics'
 import { greeting } from '@/lib/time'
+import { prefetchApp } from './appModules'
 
 /**
  * The launcher home screen.
@@ -130,6 +131,7 @@ function AppTile({
       // to look like a loading bug.
       transition={{ delay: Math.min(index * 0.04, 0.24), duration: 0.22 }}
       whileTap={{ scale: 0.96 }}
+      onPointerDown={() => prefetchApp(app.id)}
       onClick={onOpen}
       className="relative flex aspect-[1.15] flex-col justify-between overflow-hidden rounded-3xl p-4 text-left"
       style={{

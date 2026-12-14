@@ -1,16 +1,9 @@
-import { useEffect, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
-import { Toaster } from 'sonner'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { Toaster, toast } from 'sonner'
 import { App as CapApp } from '@capacitor/app'
-import { ProfileSelect } from './components/shell/ProfileSelect'
 import { PulseLayer } from './components/feedback/PulseLayer'
 import { Icon } from './components/primitives/Icon'
-import { CodeGate } from './launcher/CodeGate'
-import { Home } from './launcher/Home'
-import { AppHost } from './launcher/AppHost'
-import { DesktopShell } from './launcher/DesktopShell'
-import { NotificationCenter } from './launcher/NotificationCenter'
-import { SettingsSheet } from './launcher/settings/SettingsSheet'
+import { PhoneShell } from './launcher/PhoneShell'
 import { useData } from './store/useData'
 import {
   applySettings,
@@ -21,25 +14,50 @@ import {
 } from './store/useProfile'
 import { useLauncher } from './store/useLauncher'
 import { isConfigured } from './lib/env'
-import { hasSession, supabase } from './lib/supabase'
-import { whoAmI } from './lib/household'
-import { createSupabaseAdapter } from './data/supabaseAdapter'
-import { drain } from './data/outbox'
+import { clearCache, deferredAdapter, readCache } from './data/cache'
 import { startCleanup } from './lib/cleanup'
-import { ensurePushRegistered } from './lib/notifications'
+import {
+  ensurePushRegistered,
+  goLive,
+  hasSession,
+  hasStoredSession,
+  liveAdapter,
+  startCacheWriter,
+  whoAmI,
+} from './launcher/live'
 import { errorMessage, withRetry } from './lib/errors'
 import { isNative } from './lib/platform'
 import { useDesktop } from './lib/useDesktop'
 import { itemIdFromUrl } from './apps/inventory/links'
 import { listenForRestoredScan, type ScannedPdf } from './apps/inventory/scanner'
 
-/** Swap the local adapter for Supabase and replay anything queued offline. */
-async function goLive() {
-  const sb = supabase()
-  if (!sb) return
-  const adapter = createSupabaseAdapter(sb)
-  await drain(adapter).catch(() => 0)
-  await useData.getState().setAdapter(adapter)
+/*
+  Everything that isn't the home screen loads on demand: the sign-in screens
+  (needed once per device), the laptop layout, and the two launcher sheets,
+  which are mounted the first time they're opened and fetched in idle time
+  before that (see the effect in App). The apps themselves are split in
+  launcher/appModules.ts.
+*/
+function named<M, K extends keyof M>(load: () => Promise<M>, key: K) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return lazy(() => load().then((m) => ({ default: m[key] as Extract<M[K], React.ComponentType<any>> })))
+}
+const loadCodeGate = () => import('./launcher/CodeGate')
+const loadProfileSelect = () => import('./components/shell/ProfileSelect')
+const loadDesktop = () => import('./launcher/DesktopShell')
+const loadInbox = () => import('./launcher/NotificationCenter')
+const loadSettings = () => import('./launcher/settings/SettingsSheet')
+const CodeGate = named(loadCodeGate, 'CodeGate')
+const ProfileSelect = named(loadProfileSelect, 'ProfileSelect')
+const DesktopShell = named(loadDesktop, 'DesktopShell')
+const NotificationCenter = named(loadInbox, 'NotificationCenter')
+const SettingsSheet = named(loadSettings, 'SettingsSheet')
+
+/** True from the first time `value` is true. Mounts a sheet on first use and keeps it. */
+function useOnceTrue(value: boolean): boolean {
+  const [seen, setSeen] = useState(value)
+  if (value && !seen) setSeen(true)
+  return seen || value
 }
 
 /**
@@ -58,6 +76,8 @@ export default function App() {
   const profileId = useProfile((s) => s.profileId)
   const settings = useSettings()
   const screen = useLauncher((s) => s.screen)
+  const inboxUsed = useOnceTrue(useLauncher((s) => s.inboxOpen))
+  const settingsUsed = useOnceTrue(useLauncher((s) => s.settings !== null))
   const desktop = useDesktop()
   const [boot, setBoot] = useState<Boot>('loading')
   const [bootError, setBootError] = useState<string | null>(null)
@@ -94,7 +114,32 @@ export default function App() {
       }
     }
 
+    startCacheWriter()
     setBoot('ready')
+  }
+
+  /**
+   * The live load, run behind a screen already drawn from the saved copy.
+   *
+   * A session that no longer holds sends the phone back to the code screen,
+   * with the copy deleted. Any other failure (offline, a slow network) leaves
+   * the copy on screen, says so once, and tries again when the connection
+   * comes back — rather than replacing a working screen with an error.
+   */
+  async function refreshBehind() {
+    try {
+      if (!(await hasSession())) {
+        await clearCache()
+        window.location.reload()
+        return
+      }
+      await enter(null, true)
+    } catch (err) {
+      console.error('[boot] live load behind the saved copy failed', err)
+      useData.setState({ connection: 'offline' })
+      toast("Can't reach the household right now — showing what this phone saved.")
+      window.addEventListener('online', () => void refreshBehind(), { once: true })
+    }
   }
 
   async function start() {
@@ -110,6 +155,23 @@ export default function App() {
         startCleanup()
         setBoot('ready')
         return
+      }
+
+      /*
+        Signed in before, with a saved copy for this member: draw it now and
+        load the live data behind it. Writes made in the meantime wait for
+        the live adapter (deferredAdapter), so nothing lands on the device-only
+        fallback by mistake.
+      */
+      if (hasStoredSession()) {
+        const cached = await readCache(useProfile.getState().profileId)
+        if (cached) {
+          useData.getState().hydrate(cached)
+          useData.setState({ adapter: deferredAdapter(liveAdapter()) })
+          setBoot('ready')
+          void refreshBehind()
+          return
+        }
       }
 
       // Configured but no session yet → a code is owed once on this device.
@@ -155,11 +217,26 @@ export default function App() {
     }
   }, [])
 
+  // The launcher's own sheets, fetched once the phone is idle after boot, so
+  // the first tap on the bell or the gear doesn't wait on the network.
+  useEffect(() => {
+    if (boot !== 'ready') return
+    // After the home screen has settled and the apps' own code has had its turn.
+    const timer = window.setTimeout(() => {
+      const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 0))
+      idle(() => {
+        void loadSettings()
+        void loadInbox()
+      })
+    }, 4000)
+    return () => window.clearTimeout(timer)
+  }, [boot])
+
   // Silently confirms push registration on every launch when OS permission is
   // already granted — no prompt shown either way.
   useEffect(() => {
     if (boot !== 'ready' || !profileId || !isConfigured()) return
-    void ensurePushRegistered(profileId)
+    void ensurePushRegistered(profileId).catch(() => {})
   }, [boot, profileId])
 
   /*
@@ -214,7 +291,7 @@ export default function App() {
 
   if (boot === 'locked') {
     return (
-      <>
+      <Suspense fallback={null}>
         <CodeGate
           // Only leave the gate once the real data is actually loaded, so the
           // home screen never renders against an empty database.
@@ -229,7 +306,7 @@ export default function App() {
           }}
         />
         <PulseLayer />
-      </>
+      </Suspense>
     )
   }
 
@@ -264,13 +341,13 @@ export default function App() {
   */
   if (!profileId) {
     return (
-      <>
+      <Suspense fallback={null}>
         <ProfileSelect
           profiles={profiles}
           onSelect={(id) => void useProfile.getState().selectProfile(id)}
         />
         <PulseLayer />
-      </>
+      </Suspense>
     )
   }
 
@@ -281,28 +358,17 @@ export default function App() {
       {/* A wide window gets the sidebar and the dashboard; a phone keeps the
           grid and one screen at a time. Same stores, same apps underneath. */}
       {desktop ? (
-        <DesktopShell screen={screen} />
+        <Suspense fallback={<div className="flex-1" />}>
+          <DesktopShell screen={screen} />
+        </Suspense>
       ) : (
-        <div className="relative min-h-0 flex-1">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={screen.kind === 'app' ? screen.appId : 'home'}
-              className="h-full"
-              // Apps come forward and home falls back, so the two directions read
-              // as entering and leaving rather than as a carousel.
-              initial={{ opacity: 0, scale: screen.kind === 'app' ? 0.97 : 1.02 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: screen.kind === 'app' ? 1.02 : 0.97 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            >
-              {screen.kind === 'home' ? <Home /> : <AppHost appId={screen.appId} />}
-            </motion.div>
-          </AnimatePresence>
-        </div>
+        <PhoneShell />
       )}
 
-      <NotificationCenter />
-      <SettingsSheet />
+      <Suspense fallback={null}>
+        {inboxUsed && <NotificationCenter />}
+        {settingsUsed && <SettingsSheet />}
+      </Suspense>
       <PulseLayer />
       <Toaster
         // Bottom-right on a laptop, where a toast under the pointer's usual
@@ -341,9 +407,7 @@ function LocalModeBanner() {
   if (dismissed) return null
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
+    <div
       className="mx-3 mt-[max(var(--safe-top),0.5rem)] flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2"
       style={{ background: 'var(--surface-3)', border: '1px solid var(--border)' }}
     >
@@ -354,6 +418,6 @@ function LocalModeBanner() {
       <button onClick={() => setDismissed(true)} aria-label="Dismiss" style={{ color: 'var(--text-faint)' }}>
         <Icon name="close" size={14} />
       </button>
-    </motion.div>
+    </div>
   )
 }
