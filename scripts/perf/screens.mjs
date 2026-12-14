@@ -22,7 +22,7 @@ const OUT = path.resolve(args.out ?? 'shots')
 const STEPS = (args.steps ?? 'home,things,things:Shopping,meals,owe,mikvah').split(',')
 const BASE = '/HouseholdLauncher/'
 const ME = '11111111-1111-4111-8111-111111111111'
-const TILE = { things: 'Things', meals: 'Meals', owe: 'Owe & Owed', watched: 'Watched', inventory: 'Inventory', encyclopedia: 'A&J Encyclopedia', mikvah: 'Calendar', medschool: 'Med School 2028' }
+const TILE = { things: 'Things', meals: 'Meals', owe: 'Owe & Owed', finance: 'Finance', watched: 'Watched', inventory: 'Inventory', encyclopedia: 'A&J Encyclopedia', mikvah: 'Calendar', medschool: 'Med School 2028' }
 mkdirSync(OUT, { recursive: true })
 
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.svg': 'image/svg+xml' }

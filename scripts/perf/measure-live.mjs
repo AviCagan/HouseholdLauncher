@@ -21,6 +21,12 @@
 
   With --calendar 1, also: right after the next launch's home screen, a tap
   on the Calendar tile until its Today card is on screen (calendar).
+
+  With --finance 1, also: right after the next launch's home screen, a tap
+  on the Finance tile until the vault shows a balance (finance) — Finance is
+  never in the saved copy, so this waits for the live load — and then a look
+  at the saved copy in IndexedDB: it must exist and hold no Finance rows
+  (financeInCopy false).
 */
 import { chromium } from 'playwright'
 import http from 'node:http'
@@ -36,6 +42,7 @@ const RUNS = Number(args.runs ?? 5)
 const LATENCY = Number(args.latency ?? 150)
 const HOST = args.host ?? 'sampleproj.supabase.co'
 const CAL = args.calendar === '1'
+const FIN = args.finance === '1'
 const BASE = '/HouseholdLauncher/'
 const ME = '11111111-1111-4111-8111-111111111111'
 const OTHER = '22222222-2222-4222-8222-222222222222'
@@ -138,8 +145,40 @@ async function oneRun(browser, origin) {
     )
     calendar = (await page.evaluate(() => performance.now())) - t0
   }
+  let finance, financeInCopy, copySaved
+  if (FIN) {
+    const t0 = await page.evaluate(() => {
+      const b = [...document.querySelectorAll('button')].find((x) => (x.getAttribute('aria-label') ?? '').startsWith('Finance'))
+      b.click()
+      return performance.now()
+    })
+    await page.waitForFunction(
+      () => [...document.querySelectorAll('.fin-vault .fin-deco')].some((el) => el.offsetParent !== null && /^\$/.test((el.textContent ?? '').trim())),
+      null,
+      { polling: 'raf', timeout: 30000 },
+    )
+    finance = (await page.evaluate(() => performance.now())) - t0
+    await page.waitForTimeout(2500) // the copy is rewritten a second or so after the store settles
+    const copy = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const o = indexedDB.open('keyval-store')
+          o.onsuccess = () => {
+            const r = o.result.transaction('keyval').objectStore('keyval').get('launcher:cache:v1')
+            r.onsuccess = () => {
+              const text = JSON.stringify(r.result ?? null)
+              resolve({ saved: !!r.result, fin: /fin_|"balance_cents"|"source_ref"/.test(text) })
+            }
+            r.onerror = () => resolve({ saved: false, fin: false })
+          }
+          o.onerror = () => resolve({ saved: false, fin: false })
+        }),
+    )
+    copySaved = copy.saved
+    financeInCopy = copy.fin
+  }
   await context.close()
-  return { first, next, calendar }
+  return { first, next, calendar, finance, financeInCopy, copySaved }
 }
 
 const med = (xs) => {
@@ -157,6 +196,23 @@ for (let i = 0; i < RUNS; i++) {
 }
 await browser.close()
 servers.forEach((s) => s.close())
-const out = DISTS.map((dist, d) => ({ dist, latencyMs: LATENCY, runs: RUNS, median_ms: { first: med(results[d].map((r) => r.first)), next: med(results[d].map((r) => r.next)), ...(CAL ? { calendar: med(results[d].map((r) => r.calendar)) } : {}) }, raw: results[d] }))
+const out = DISTS.map((dist, d) => ({
+  dist,
+  latencyMs: LATENCY,
+  runs: RUNS,
+  median_ms: {
+    first: med(results[d].map((r) => r.first)),
+    next: med(results[d].map((r) => r.next)),
+    ...(CAL ? { calendar: med(results[d].map((r) => r.calendar)) } : {}),
+    ...(FIN ? { finance: med(results[d].map((r) => r.finance)) } : {}),
+  },
+  ...(FIN ? { copySavedEveryRun: results[d].every((r) => r.copySaved), financeInCopyAnyRun: results[d].some((r) => r.financeInCopy) } : {}),
+  raw: results[d],
+}))
 if (args.out) writeFileSync(args.out, JSON.stringify(out, null, 2))
-for (const o of out) console.log(`${path.basename(o.dist)}  latency ${LATENCY} ms  first ${o.median_ms.first} ms  next ${o.median_ms.next} ms${CAL ? `  calendar ${o.median_ms.calendar} ms` : ''}`)
+for (const o of out) {
+  console.log(
+    `${path.basename(o.dist)}  latency ${LATENCY} ms  first ${o.median_ms.first} ms  next ${o.median_ms.next} ms${CAL ? `  calendar ${o.median_ms.calendar} ms` : ''}` +
+      (FIN ? `  finance ${o.median_ms.finance} ms  copy saved ${o.copySavedEveryRun}  finance in copy ${o.financeInCopyAnyRun}` : ''),
+  )
+}

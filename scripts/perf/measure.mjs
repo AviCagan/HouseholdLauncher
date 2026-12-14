@@ -20,7 +20,7 @@
     <app>.open     tap on the tile → the app's root is on screen and settled
     <app>.back     tap on the app's way back → home settled again
     <app>.reopen   the second tap on the same tile → settled
-    tab.<a>-><b>   tap on a tab → that tab's content settled
+    tab.<a>-><b>   tap on a tab → that tab's content settled (Things, Finance)
 
   "Settled" is strict on purpose: the element and all its ancestors at full
   opacity, nothing finite still animating, held for three frames — so a
@@ -127,6 +127,7 @@ const APPS = [
   { id: 'things', tile: 'Things', root: () => document.querySelector('.things') },
   { id: 'meals', tile: 'Meals', root: () => document.querySelector('.meals') },
   { id: 'owe', tile: 'Owe & Owed', root: () => __hl.heading('Owe & Owed') },
+  { id: 'finance', tile: 'Finance', root: () => document.querySelector('.fin-vault') },
   { id: 'watched', tile: 'Watched', root: () => document.querySelector('.tv') },
   { id: 'inventory', tile: 'Inventory', root: () => document.querySelector('.inv') },
   { id: 'encyclopedia', tile: 'A&J Encyclopedia', root: () => document.querySelector('.lex') },
@@ -210,6 +211,15 @@ async function oneRun(browser, origin) {
       out['tab.todo->shopping'] = (await tap(tab('Shopping'), `() => __hl.heading('Shopping')`))[1]
       await page.waitForTimeout(300)
       out['tab.shopping->todo'] = (await tap(tab('To-do'), `() => __hl.heading('To-do')`))[1]
+      await page.waitForTimeout(300)
+    }
+
+    if (app.id === 'finance') {
+      await page.waitForTimeout(300)
+      const tab = (label) => `() => [...document.querySelectorAll('nav[aria-label="Finance sections"] button')].find((b) => __hl.text(b).startsWith(${JSON.stringify(label.toLowerCase())}) && __hl.visible(b))`
+      out['tab.vault->ledger'] = (await tap(tab('Ledger'), `() => document.querySelector('.fin-ledger .fin-row')`))[1]
+      await page.waitForTimeout(300)
+      out['tab.ledger->vault'] = (await tap(tab('Vault'), `() => document.querySelector('.fin-vault')`))[1]
       await page.waitForTimeout(300)
     }
 

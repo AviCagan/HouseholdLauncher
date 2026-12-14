@@ -52,7 +52,7 @@ const preload = [...html.matchAll(/modulepreload[^>]+href="[^"]*assets\/([\w.-]+
 const css = [...html.matchAll(/stylesheet[^>]+href="[^"]*assets\/([\w.-]+\.css)"/g)].map((m) => m[1])
 const first = closure([...entry, ...preload])
 
-const APPS = ['ThingsApp', 'MealsApp', 'OweApp', 'WatchedApp', 'InventoryApp', 'EncyclopediaApp', 'MikvahApp', 'MedSchoolApp']
+const APPS = ['ThingsApp', 'MealsApp', 'OweApp', 'FinanceApp', 'WatchedApp', 'InventoryApp', 'EncyclopediaApp', 'MikvahApp', 'MedSchoolApp']
 const perApp = {}
 for (const app of APPS) {
   const chunk = files.find((f) => f.startsWith(`${app}-`) && f.endsWith('.js'))

@@ -10,6 +10,7 @@
     - Meals' scroll position survives switching section and back
     - an app opened, left and reopened is the same DOM (not rebuilt)
     - the tab you left Things on is the tab it reopens on
+    - Finance reopens on the section it was left on, with the ledger's search kept
 */
 import { chromium } from 'playwright'
 import http from 'node:http'
@@ -166,6 +167,24 @@ await page.getByText('Watched', { exact: true }).first().click()
 await page.waitForTimeout(60)
 const again = await poweringNow()
 check('Watched powers on the first time only', first === true && again === false, `first ${first}, reopen ${again}`)
+
+await home()
+
+// Finance: the section and the ledger's search survive going home and back, in the same DOM.
+await open('Finance')
+await shown('nav[aria-label="Finance sections"] button:has-text("LEDGER")').click()
+await page.waitForTimeout(300)
+await shown('input[aria-label="Search transactions"]').fill('grocer')
+await page.waitForTimeout(200)
+await page.evaluate(() => {
+  ;[...document.querySelectorAll('.fin')].find((el) => el.offsetParent !== null).dataset.mark = 'kept'
+})
+await home()
+await open('Finance')
+const finSection = await shown('nav[aria-label="Finance sections"] button[aria-current="page"]').innerText()
+const finSearch = await shown('input[aria-label="Search transactions"]').inputValue()
+const finKept = await shown('.fin').getAttribute('data-mark')
+check('Finance reopens on its section with the search kept, same DOM', finSection.includes('LEDGER') && finSearch === 'grocer' && finKept === 'kept', `${finSection} / "${finSearch}" / ${finKept}`)
 
 await browser.close()
 server.close()
