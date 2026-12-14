@@ -24,11 +24,19 @@ import { TABLES } from './adapter'
  *
  * Med School's tables (ms_*) are never written here: left exactly as they
  * were this round. Med School waits for the live load, as before.
+ *
+ * Finance's tables (fin_*) are never written here either: balances and
+ * transactions stay off the phone's storage, and Finance loads them live on
+ * every cold start (it says so while it waits). Saving them too would be a
+ * one-line change here, and a decision for Avi.
  */
 
 const KEY = 'launcher:cache:v1'
 
-export const isCacheable = (table: TableName): boolean => !table.startsWith('ms_')
+/** Tables kept out of the saved copy: Med School's and Finance's. */
+const NEVER_SAVED = ['ms_', 'fin_']
+
+export const isCacheable = (table: TableName): boolean => !NEVER_SAVED.some((prefix) => table.startsWith(prefix))
 
 export const CACHED_TABLES: TableName[] = TABLES.filter(isCacheable)
 

@@ -69,6 +69,7 @@ describe('supabase adapter: realtime', () => {
     const experiences = channels.find((c) => c.name === 'household-medschool-experiences')!
     const mikvah = channels.find((c) => c.name === 'household-mikvah')!
     const nano = channels.find((c) => c.name === 'household-nano')!
+    const finance = channels.find((c) => c.name === 'household-finance')!
     expect(views.tables).toEqual(VIEWS)
     expect(watched.tables.sort()).toEqual([...WATCH].sort())
     expect(main.tables.some((t) => WATCH.includes(t) || VIEWS.includes(t))).toBe(false)
@@ -84,9 +85,12 @@ describe('supabase adapter: realtime', () => {
     expect(main.tables.some((t) => t.startsWith('mk_'))).toBe(false)
     // Nano (029) on her own channel too.
     expect(nano.tables.sort()).toEqual(['mk_nano', 'nano_asks', 'nano_settings', 'nano_status', 'things_stock'])
+    // Finance (032) on its own channel: a household one migration behind loses only its live updates.
+    expect(finance.tables.sort()).toEqual(['fin_accounts', 'fin_alert_seen', 'fin_alerts', 'fin_settings', 'fin_transactions'])
+    expect(main.tables.some((t) => t.startsWith('fin_'))).toBe(false)
     // Every table is listened to exactly once.
     expect(
-      [...main.tables, ...watched.tables, ...views.tables, ...medschool.tables, ...experiences.tables, ...mikvah.tables, ...nano.tables].sort(),
+      [...main.tables, ...watched.tables, ...views.tables, ...medschool.tables, ...experiences.tables, ...mikvah.tables, ...nano.tables, ...finance.tables].sort(),
     ).toEqual([...TABLES].sort())
     stop()
   })
@@ -114,5 +118,42 @@ describe('supabase adapter: realtime', () => {
     vi.advanceTimersByTime(100)
     expect(resync).not.toHaveBeenCalled()
     expect(removed.sort()).toEqual(channels.map((c) => c.name).sort())
+  })
+})
+
+describe('supabase adapter: lists', () => {
+  /** A query builder that records what it was asked for and answers with no rows. */
+  function recordingClient() {
+    const asked: { table: string; calls: string[] }[] = []
+    const sb = {
+      from(table: string) {
+        const entry = { table, calls: [] as string[] }
+        asked.push(entry)
+        const q: Record<string, unknown> = {}
+        for (const m of ['select', 'order', 'limit', 'eq']) {
+          q[m] = (...args: unknown[]) => {
+            entry.calls.push(`${m}(${args.map((a) => JSON.stringify(a)).join(',')})`)
+            return q
+          }
+        }
+        q.then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null })
+        return q
+      },
+    }
+    return { sb: sb as unknown as SupabaseClient, asked }
+  }
+
+  it('fetches the tables that only grow newest first, capped', async () => {
+    const { sb, asked } = recordingClient()
+    const adapter = createSupabaseAdapter(sb)
+    await adapter.list('fin_transactions')
+    await adapter.list('fin_alerts')
+    await adapter.list('activity_log')
+    await adapter.list('fin_accounts')
+    expect(asked[0].calls).toEqual(['select("*")', 'order("posted_at",{"ascending":false})', 'limit(1000)'])
+    expect(asked[1].calls).toEqual(['select("*")', 'order("as_of",{"ascending":false})', 'limit(300)'])
+    expect(asked[2].calls).toEqual(['select("*")', 'order("created_at",{"ascending":false})', 'limit(200)'])
+    // Everything else comes whole.
+    expect(asked[3].calls).toEqual(['select("*")'])
   })
 })

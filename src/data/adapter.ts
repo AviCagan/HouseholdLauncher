@@ -7,6 +7,11 @@ import type {
   Chore,
   Debt,
   Dish,
+  FinAccount,
+  FinAlert,
+  FinAlertSeen,
+  FinSettings,
+  FinTransaction,
   HouseholdSettings,
   InventoryItem,
   LexiconEntry,
@@ -117,9 +122,31 @@ export const TABLES = [
   'nano_status',
   'nano_settings',
   'things_stock',
+  // Finance (032). Loaded live on every cold start and never written to the
+  // phone's saved copy (data/cache.ts).
+  'fin_settings',
+  'fin_accounts',
+  'fin_transactions',
+  'fin_alerts',
+  'fin_alert_seen',
 ] as const
 
 export type TableName = (typeof TABLES)[number]
+
+/**
+ * Tables that only ever grow, fetched newest first and capped rather than
+ * whole. Nothing deletes from them, so pulling every row down to every phone
+ * on every reconnect would get slower forever. The cap is also what a screen
+ * shows ("the newest 1,000"), so it lives here where both can read it.
+ */
+export const LIST_CAPS: Partial<Record<TableName, { orderBy: string; limit: number }>> = {
+  // What the activity bell shows anyway.
+  activity_log: { orderBy: 'created_at', limit: 200 },
+  // Finance: about a year of a household's card and bank alerts.
+  fin_transactions: { orderBy: 'posted_at', limit: 1000 },
+  fin_alerts: { orderBy: 'as_of', limit: 300 },
+  fin_alert_seen: { orderBy: 'seen_at', limit: 600 },
+}
 
 export interface TableMap {
   todos: Todo
@@ -173,6 +200,11 @@ export interface TableMap {
   nano_status: NanoStatus
   nano_settings: NanoSettings
   things_stock: ThingsStock
+  fin_settings: FinSettings
+  fin_accounts: FinAccount
+  fin_transactions: FinTransaction
+  fin_alerts: FinAlert
+  fin_alert_seen: FinAlertSeen
 }
 
 export type ChangeEvent<T extends TableName = TableName> =
@@ -268,7 +300,7 @@ export function rowKey(table: TableName, row: unknown): string {
 }
 
 /** One-row tables, keyed on a `singleton boolean` column that is always true. */
-export const SINGLETON_TABLES = ['household_settings', 'watch_settings', 'ms_settings', 'nano_status', 'nano_settings'] as const
+export const SINGLETON_TABLES = ['household_settings', 'watch_settings', 'ms_settings', 'nano_status', 'nano_settings', 'fin_settings'] as const
 
 export const isSingleton = (table: TableName): boolean =>
   (SINGLETON_TABLES as readonly string[]).includes(table)

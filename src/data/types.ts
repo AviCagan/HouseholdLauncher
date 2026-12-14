@@ -1246,3 +1246,88 @@ export interface MkNano {
   can_read: boolean
   updated_at: string
 }
+
+// --- Finance (032) ----------------------------------------------------------
+//
+// Read-only money: what Nano copies out of the banks' alert emails. Members
+// rename accounts, fix categories and mark alerts seen; nothing here pays,
+// transfers or sends. See docs/finance-contract.md.
+
+export type FinInstitution = 'chase' | 'td'
+export type FinAccountKind = 'checking' | 'savings' | 'credit_card'
+
+export interface FinAccount {
+  id: string
+  institution: FinInstitution
+  kind: FinAccountKind
+  nickname: string
+  /** The last four digits, and never more. */
+  last4: string
+  /** As the bank states it, in cents: for a card, what is owed. Null until Nano has seen one. */
+  balance_cents: number | null
+  balance_at: string | null
+  /** Out of the vault and its totals (a closed account). */
+  hidden: boolean
+  created_by: string | null
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface FinTransaction {
+  id: string
+  account_id: string
+  posted_at: string
+  /** Signed cents: negative is money out, positive is money in. */
+  amount_cents: number
+  merchant: string
+  description: string | null
+  category: string | null
+  /** Who set the category last; a member's choice is never overwritten by Nano. */
+  category_by: string | null
+  source: 'email'
+  /** SHA-256 (hex) of the email's id — never the email. */
+  source_ref: string
+  created_by: string | null
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type FinAlertKind = 'large' | 'unusual' | 'low_balance' | 'overdrawn'
+
+export interface FinAlert {
+  id: string
+  kind: FinAlertKind
+  account_id: string
+  transaction_id: string | null
+  /** The charge (signed, as in the transaction) or the balance. */
+  amount_cents: number | null
+  /** The line it crossed, for 'large' and 'low_balance'. */
+  threshold_cents: number | null
+  /** Nano's reason for an 'unusual' flag. */
+  note: string | null
+  /** When what it's about happened. */
+  as_of: string
+  created_by: string | null
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface FinAlertSeen {
+  id: string
+  alert_id: string
+  profile_id: string
+  seen_at: string
+}
+
+export interface FinSettings {
+  singleton: true
+  /** A charge bigger than this raises an alert. */
+  alert_over_cents: number
+  /** A checking or savings balance under this raises an alert. */
+  low_balance_cents: number
+  updated_by: string | null
+  updated_at: string
+}

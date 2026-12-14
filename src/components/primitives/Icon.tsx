@@ -41,6 +41,7 @@ export type IconName =
   | 'camera'
   | 'file'
   | 'cap'
+  | 'bank'
 
 const PATHS: Record<IconName, string> = {
   check: 'M4 12.5 9 17.5 20 6.5',
@@ -91,6 +92,7 @@ const PATHS: Record<IconName, string> = {
   arrowRight: 'M4 12h15m0 0-5-5m5 5-5 5',
   cap: 'M2.5 9.5 12 5l9.5 4.5L12 14 2.5 9.5Z M6.5 11.6v4.1c0 1.4 2.5 2.8 5.5 2.8s5.5-1.4 5.5-2.8v-4.1 M21.5 9.5v5.5',
   checkCircle: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M8 12.2l2.7 2.8L16 9.5',
+  bank: 'M3 9.5 12 4l9 5.5H3Z M5 10v8 M9.7 10v8 M14.3 10v8 M19 10v8 M3 20.5h18',
   history:
     'M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3.5 5v4.5H8 M12 7.5V12l3 1.8',
 }

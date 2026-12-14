@@ -87,12 +87,18 @@ export interface NanoAccess {
    * so nothing from this app is ever written to a table on Nano's behalf.
    */
   private?: boolean
+  /**
+   * The app draws its own Nano button in its header (NanoHeaderButton), so
+   * the floating one is left out. `buttonBottom` still names where the
+   * floating one would go.
+   */
+  inHeader?: boolean
 }
 
 /*
   The order here is the home screen's default order (a member's own order in
-  app_prefs wins): Things across the top, then Meals, Owe & Owed, Inventory,
-  Watched, the Encyclopedia, Med School and the calendar.
+  app_prefs wins): Things across the top, then Meals, Owe & Owed, Finance,
+  Inventory, Watched, the Encyclopedia, Med School and the calendar.
 */
 export const APPS: AppDef[] = [
   {
@@ -123,6 +129,22 @@ export const APPS: AppDef[] = [
     color: '#3fa96b',
     platforms: ['android', 'web'],
     nano: { tables: ['debts'], friends: 'own-read', buttonBottom: 96 },
+  },
+  {
+    id: 'finance',
+    name: 'Finance',
+    blurb: 'Chase and TD balances, every charge, and alerts',
+    icon: 'bank',
+    color: '#1f8a66',
+    platforms: ['android', 'web'],
+    // Not for everyone by default, and never for a friend's request to Nano:
+    // it is the household's money. It shows it and never moves any.
+    nano: {
+      tables: ['fin_accounts', 'fin_transactions', 'fin_alerts', 'fin_alert_seen', 'fin_settings'],
+      friends: 'never',
+      buttonBottom: 96,
+      inHeader: true,
+    },
   },
   {
     id: 'inventory',

@@ -6,7 +6,7 @@ import type {
   TableMap,
   TableName,
 } from './adapter'
-import { TABLES, isAppKeyed, isSingleton, rowKey, splitAppKey } from './adapter'
+import { LIST_CAPS, TABLES, isAppKeyed, isSingleton, rowKey, splitAppKey } from './adapter'
 import type { Chore } from './types'
 
 /**
@@ -52,6 +52,8 @@ const OWN_CHANNEL: Record<string, readonly TableName[]> = {
   ],
   // Nano (029), with the stock counts and the Calendar switch that came with her.
   nano: ['nano_asks', 'nano_status', 'nano_settings', 'things_stock', 'mk_nano'],
+  // Finance (032).
+  finance: ['fin_settings', 'fin_accounts', 'fin_transactions', 'fin_alerts', 'fin_alert_seen'],
 }
 
 function realtimeChannels(): [name: string, tables: readonly TableName[]][] {
@@ -115,14 +117,13 @@ export function createSupabaseAdapter(sb: SupabaseClient): DataAdapter {
     kind: 'supabase',
 
     async list(table) {
-      // activity_log grows forever — nothing ever deletes from it — so unlike
-      // every other table it can't be fetched in full. Newest 200 is what the
-      // bell shows anyway; there's no case for pulling the whole history down
-      // to every device on every reconnect.
-      const query =
-        table === 'activity_log'
-          ? from(table).select('*').order('created_at', { ascending: false }).limit(200)
-          : from(table).select('*')
+      // activity_log and Finance's ledger grow forever — nothing ever deletes
+      // from them — so unlike every other table they can't be fetched in
+      // full: newest first, up to the cap in LIST_CAPS.
+      const cap = LIST_CAPS[table]
+      const query = cap
+        ? from(table).select('*').order(cap.orderBy, { ascending: false }).limit(cap.limit)
+        : from(table).select('*')
       const { data, error } = await query
       if (error) throw error
       return (data ?? []) as never

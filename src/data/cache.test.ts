@@ -30,6 +30,28 @@ describe('what the saved copy holds', () => {
     expect(CACHED_TABLES).toContain('mk_shared')
   })
 
+  it('never holds Finance: balances and transactions stay off the phone', () => {
+    for (const t of ['fin_accounts', 'fin_transactions', 'fin_alerts', 'fin_alert_seen', 'fin_settings'] as const) {
+      expect(isCacheable(t)).toBe(false)
+    }
+    expect(CACHED_TABLES.some((t) => t.startsWith('fin_'))).toBe(false)
+    const snap = snapshotOf(
+      {
+        debts: [{ id: 'd1' }] as never,
+        fin_accounts: [{ id: 'a1', balance_cents: 100 }] as never,
+        fin_transactions: [{ id: 't1', amount_cents: -100 }] as never,
+        fin_alerts: [{ id: 'x1' }] as never,
+        fin_alert_seen: [{ id: 's1' }] as never,
+        fin_settings: [{ singleton: true }] as never,
+      },
+      PAT,
+      {},
+      1000,
+    )
+    expect(Object.keys(snap.tables)).toEqual(['debts'])
+    expect(JSON.stringify(snap)).not.toContain('fin_')
+  })
+
   it('keeps the everyday tables', () => {
     for (const t of ['todos', 'shopping_items', 'debts', 'meals', 'profiles', 'app_access'] as const) {
       expect(isCacheable(t)).toBe(true)
