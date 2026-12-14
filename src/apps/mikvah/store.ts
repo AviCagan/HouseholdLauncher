@@ -17,6 +17,7 @@ export type MkSheet =
   | { kind: 'mikvah'; cycleId: string }
   | { kind: 'day'; abs: number }
   | { kind: 'event'; preset?: string }
+  | { kind: 'log' }
   | { kind: 'events' }
   | { kind: 'trips' }
   | { kind: 'memos' }

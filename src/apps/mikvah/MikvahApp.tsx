@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { KeepTabs } from '@/components/shell/KeepAlive'
 import './mikvah.css'
-import { Icon, type IconName } from '@/components/primitives/Icon'
+import type { IconName } from '@/components/primitives/Icon'
 import { Sheet } from '@/components/primitives/Sheet'
 import { useData } from '@/store/useData'
 import { useLauncher } from '@/store/useLauncher'
@@ -8,7 +9,9 @@ import { useCurrentMember } from '@/store/useMember'
 import { fire } from '@/lib/haptics'
 import { useDesktop } from '@/lib/useDesktop'
 import { publish } from './actions'
-import { hisView } from './engine'
+import { hisView, place } from './engine'
+import { hebrew } from './format'
+import { LogSheet } from './LogSheet'
 import { queueRows } from './model'
 import { useMkUI, type MkSheet, type MkTab } from './store'
 import { S } from './strings'
@@ -62,6 +65,8 @@ export function MikvahApp() {
   useEffect(() => () => useMkUI.getState().closeAll(), [])
 
   const her = cal.role === 'her' && cal.history.length > 0 ? cal : null
+  // Today's Hebrew date under the name — the quiet line the design keeps there.
+  const subtitle = her && her.zmanim ? hebrew(place(her.now, her.zmanim, her.stored).onah.abs) : null
   const title =
     cal.role === 'her' ? cal.stored.tile.name || 'Calendar' : cal.role === 'him' ? cal.his.tile?.name || 'Calendar' : 'Calendar'
 
@@ -77,17 +82,19 @@ export function MikvahApp() {
     if (!ready) return null
     if (cal.role === 'him') return <HisView />
     if (!her) return <NewOrSetup cal={cal} />
-    if (tab === 'calendar') return <CalendarTab />
-    if (tab === 'onot') return <OnotTab />
-    if (tab === 'history') return <HistoryTab />
-    if (tab === 'more') return <MoreTab />
-    return <TodayTab />
+    return null
   }
 
   return (
     <CalendarContext.Provider value={cal}>
-      <div className="mk mk-root relative flex h-full flex-col">
-        <header className="flex shrink-0 items-center gap-2 px-3 pb-2 pt-[max(var(--safe-top),0.75rem)] lg:mx-auto lg:w-full lg:max-w-[760px]">
+      {/*
+        The approved Dec 14 chrome (Calendar-Today): a round way back, the
+        calendar's own name with today's Hebrew date under it, "+ Log" on the
+        right, and the five sections in a bar floating over the bottom.
+        Sections stay alive once visited, scroll and all.
+      */}
+      <div className="mk mk-root font-inter relative flex h-full flex-col">
+        <header className="flex shrink-0 items-center lg:mx-auto lg:w-full lg:max-w-[760px]" style={{ gap: 10, padding: 'max(var(--safe-top), 16px) 16px 0' }}>
           {!desktop && (
             <button
               type="button"
@@ -96,24 +103,65 @@ export function MikvahApp() {
                 goHome()
               }}
               aria-label={S.back}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full"
-              style={{ color: 'var(--text-dim)' }}
+              className="grid shrink-0 place-items-center"
+              style={{ width: 44, height: 44, borderRadius: 22, border: '1px solid var(--border-strong)', background: 'var(--surface)', color: 'var(--text-dim)' }}
             >
-              <Icon name="back" size={21} strokeWidth={2.4} />
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
+                <path d="M15 5l-7 7 7 7" />
+              </svg>
             </button>
           )}
-          <h1 className="min-w-0 flex-1 truncate text-[19px] font-bold tracking-tight">{title}</h1>
-          {her && <span className="mk-faint text-[12px]">{tabTitle(tab)}</span>}
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate" style={{ margin: 0, fontSize: 21, fontWeight: 800, letterSpacing: '-0.01em', lineHeight: 1.15 }}>
+              {title}
+            </h1>
+            {(subtitle || (her && tabTitle(tab))) && (
+              <div className="truncate" style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-dim)' }}>
+                {her && tabTitle(tab) ? tabTitle(tab) : subtitle}
+              </div>
+            )}
+          </div>
+          {her && (
+            <button
+              type="button"
+              onClick={() => {
+                fire('tap')
+                useMkUI.getState().open({ kind: 'log' })
+              }}
+              aria-label="Log something"
+              className="shrink-0"
+              style={{ height: 44, padding: '0 16px', borderRadius: 22, border: 0, background: 'var(--text)', color: 'var(--bg)', font: '800 13px Inter, system-ui, sans-serif' }}
+            >
+              + Log
+            </button>
+          )}
         </header>
 
-        <div ref={scroller} className="scroll-y min-h-0 flex-1 px-4 pt-1">
-          <div key={her ? tab : cal.role} className="mx-auto max-w-[760px]">
-            {body()}
+        {her ? (
+          <KeepTabs
+            active={tab}
+            className="relative min-h-0 flex-1"
+            paneClassName="absolute inset-0 scroll-y px-4 pt-3"
+            render={(key) => (
+              <div className="mx-auto max-w-[760px]" style={key === 'today' ? undefined : { paddingBottom: 'calc(var(--safe-bottom) + 92px)' }}>
+                {key === 'calendar' ? <CalendarTab /> : key === 'onot' ? <OnotTab /> : key === 'history' ? <HistoryTab /> : key === 'more' ? <MoreTab /> : <TodayTab />}
+              </div>
+            )}
+          />
+        ) : (
+          <div ref={scroller} className="scroll-y min-h-0 flex-1 px-4 pt-3">
+            <div key={cal.role} className="mx-auto max-w-[760px]">
+              {body()}
+            </div>
           </div>
-        </div>
+        )}
 
         {her && (
-          <nav className="mk-noprint flex shrink-0 justify-around border-t px-1 pb-[max(var(--safe-bottom),0.4rem)] pt-1" style={{ borderColor: 'var(--border)', background: 'var(--bg-elevated)' }}>
+          <nav
+            aria-label="Calendar sections"
+            className="mk-noprint absolute flex lg:mx-auto lg:max-w-[760px]"
+            style={{ left: 12, right: 12, bottom: 'calc(var(--safe-bottom) + 12px)', padding: 5, borderRadius: 20, background: 'var(--surface)', border: '1px solid var(--border-strong)', zIndex: 20 }}
+          >
             {TABS.map((t) => {
               const on = t.id === tab
               return (
@@ -124,13 +172,18 @@ export function MikvahApp() {
                     if (on) return
                     fire('snap')
                     setTab(t.id)
-                    scroller.current?.scrollTo({ top: 0 })
                   }}
                   aria-current={on ? 'page' : undefined}
-                  className="flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold"
-                  style={{ color: on ? 'var(--accent)' : 'var(--text-faint)' }}
+                  className="grid flex-1 place-items-center"
+                  style={{
+                    height: 50,
+                    borderRadius: 15,
+                    background: on ? 'var(--surface-3)' : 'transparent',
+                    color: on ? 'var(--text)' : 'var(--text-dim)',
+                    fontSize: 12.5,
+                    fontWeight: on ? 800 : 600,
+                  }}
                 >
-                  <Icon name={t.icon} size={20} />
                   {t.label}
                 </button>
               )
@@ -247,6 +300,7 @@ const SHEET_TITLE: Partial<Record<MkSheet['kind'], string>> = {
   bedikot: S.bedikot.title,
   mikvah: S.mikvah.title,
   event: 'Log',
+  log: 'Log',
   events: S.more.events,
   trips: S.more.trips,
   memos: S.more.memos,
@@ -290,6 +344,8 @@ function sheetBody(s: MkSheet, close: () => void) {
       return <DaySheet abs={s.abs} />
     case 'event':
       return <EventSheet preset={s.preset} onDone={close} />
+    case 'log':
+      return <LogSheet />
     case 'events':
       return <EventsSheet />
     case 'trips':
