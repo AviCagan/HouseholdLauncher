@@ -91,9 +91,8 @@ export interface NanoAccess {
 
 /*
   The order here is the home screen's default order (a member's own order in
-  app_prefs wins): the approved Dec 14 home — Things across the top, then
-  Meals, Owe & Owed, Watched, Inventory, the Encyclopedia, Med School and the
-  calendar.
+  app_prefs wins): Things across the top, then Meals, Owe & Owed, Inventory,
+  Watched, the Encyclopedia, Med School and the calendar.
 */
 export const APPS: AppDef[] = [
   {
@@ -126,6 +125,18 @@ export const APPS: AppDef[] = [
     nano: { tables: ['debts'], friends: 'own-read', buttonBottom: 96 },
   },
   {
+    id: 'inventory',
+    name: 'Inventory',
+    blurb: 'What we bought, its paperwork and spare parts',
+    icon: 'box',
+    color: '#c27c2c',
+    platforms: ['android', 'web'],
+    // Not for everyone by default: what the household owns and what it paid
+    // is the owners' to share.
+
+    nano: { tables: ['inventory_items'], friends: 'own', buttonBottom: 96 },
+  },
+  {
     id: 'watched',
     // A working title — the name is display-only, so it can change any time.
     // The id is the permanent key (see above) and stays 'watched'.
@@ -139,18 +150,6 @@ export const APPS: AppDef[] = [
     // thought of it, is theirs.
 
     nano: { tables: ['watch_shows', 'watch_seasons', 'watch_ratings', 'watch_views', 'watch_settings'], friends: 'own', buttonBottom: 96 },
-  },
-  {
-    id: 'inventory',
-    name: 'Inventory',
-    blurb: 'What we bought, its paperwork and spare parts',
-    icon: 'box',
-    color: '#c27c2c',
-    platforms: ['android', 'web'],
-    // Not for everyone by default: what the household owns and what it paid
-    // is the owners' to share.
-
-    nano: { tables: ['inventory_items'], friends: 'own', buttonBottom: 96 },
   },
   {
     id: 'encyclopedia',
