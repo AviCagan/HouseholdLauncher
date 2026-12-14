@@ -17,7 +17,7 @@ type Sheet =
   | { kind: 'activity' }
 
 /** Every sort key any tab offers. Each tab exposes only the ones it means. */
-export type SortKey = 'urgency' | 'added' | 'recurring' | 'desire' | 'price' | 'store'
+export type SortKey = 'due' | 'urgency' | 'added' | 'recurring' | 'desire' | 'price' | 'store'
 export type WishSort = 'desire' | 'price' | 'added'
 /** null = everyone; 'shared' = the ones marked as for both of you. */
 export type WishOwner = string | 'shared' | null
@@ -26,6 +26,9 @@ interface UIState {
   tab: TabKey
   sheet: Sheet
   highlightId: string | null
+  /** Which store chip is on in Shopping; the add bar follows it. */
+  shopFilter: 'all' | 'anywhere' | string
+  setShopFilter: (filter: 'all' | 'anywhere' | string) => void
   /** The walkthrough. Shown once per person per device, replayable from Settings. */
   tour: boolean
   /**
@@ -58,6 +61,8 @@ interface UIState {
 
 export const useUI = create<UIState>((set) => ({
   tab: 'todos',
+  shopFilter: 'all',
+  setShopFilter: (shopFilter) => set({ shopFilter }),
   sheet: { kind: 'none' },
   highlightId: null,
   tour: false,
@@ -65,7 +70,8 @@ export const useUI = create<UIState>((set) => ({
   wishDesc: true,
   wishOwner: null,
   sortBy: {
-    todos: 'urgency',
+    // Grouped by when things are due — the approved Dec 14 To-do.
+    todos: 'due',
     chores: 'urgency',
     shopping: 'urgency',
     wishlist: 'desire',

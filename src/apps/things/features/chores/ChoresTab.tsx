@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { ThingsRail } from '../settings/ThingsRail'
 import { Screen, Section, EmptyState } from '@/components/shell/Screen'
 import { ListRow } from '@/components/primitives/ListRow'
 import { Icon } from '@/components/primitives/Icon'
@@ -51,7 +52,7 @@ export function ChoresTab() {
     profiles.find((p) => p.id === id)?.display_name ?? 'Someone'
 
   return (
-    <Screen title="Chores" count={active.length}>
+    <Screen title="Chores" count={active.length} action={<ThingsRail />}>
       <SortBar
         tab="chores"
         options={[

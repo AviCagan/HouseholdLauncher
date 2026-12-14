@@ -1,14 +1,17 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { motion } from 'motion/react'
-import { Icon } from '../primitives/Icon'
 import { URGENCY_META, type Urgency } from '@/data/types'
 import { fire } from '@/lib/haptics'
 
 /**
- * Always-visible add field, docked in thumb reach above the tab bar.
+ * Always-visible add field, in the card above the tab row, in thumb reach.
  *
  * Enter commits and *keeps focus*, so a run of items goes in without ever
  * reaching for the screen again. This is the "easy add" requirement.
+ *
+ * Drawn as the approved Dec 14 add row: a soft rounded field with a round
+ * accent button at its end. The urgency dot is optional: the To-do and
+ * Shopping rows in the design leave it out (urgency comes from the words —
+ * "urgent", "asap" — or the item's editor).
  */
 
 const URGENCY_COLORS: Record<Urgency, string> = {
@@ -53,14 +56,14 @@ export function QuickAdd({
 
   return (
     <div
-      className="pointer-events-auto mx-3 flex items-center gap-2 rounded-full px-2 py-2"
+      className="pointer-events-auto flex items-center gap-2"
       style={{
-        background: 'var(--dock-bg)',
-        backdropFilter: 'blur(20px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-        border: focused ? '1px solid var(--accent-muted)' : 'var(--dock-border)',
-        boxShadow: 'var(--shadow-dock)',
-        transition: 'border-color .18s ease',
+        height: 44,
+        padding: leading ? '0 4px 0 6px' : '0 4px 0 12px',
+        borderRadius: 18,
+        background: 'var(--surface-2)',
+        outline: focused ? '2px solid var(--accent-muted)' : 'none',
+        outlineOffset: -2,
       }}
     >
       {leading}
@@ -75,11 +78,7 @@ export function QuickAdd({
             border: `1.5px solid ${URGENCY_COLORS[urgency]}`,
           }}
         >
-          <motion.span
-            key={urgency}
-            initial={{ scale: 0.5, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: 'spring', stiffness: 500, damping: 24 }}
+          <span
             className="block rounded-full"
             style={{
               width: 5 + urgency * 3,
@@ -103,23 +102,28 @@ export function QuickAdd({
           }
         }}
         placeholder={placeholder}
+        aria-label={placeholder.replace(/….*$/, '')}
         enterKeyHint="done"
-        className="min-w-0 flex-1 bg-transparent px-1 outline-none placeholder:text-[var(--text-faint)]"
+        className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-[var(--text-faint)]"
+        style={{ border: 0, font: '600 15px Inter, system-ui, sans-serif', color: 'var(--text)' }}
       />
 
-      <motion.button
+      <button
         onClick={commit}
         aria-label="Add"
-        animate={{
-          scale: value.trim() ? 1 : 0.86,
-          opacity: value.trim() ? 1 : 0.45,
+        className="quick-add-btn grid shrink-0 place-items-center text-white"
+        style={{
+          width: 36,
+          height: 36,
+          borderRadius: 18,
+          border: '2px solid var(--border-strong)',
+          background: 'var(--accent)',
         }}
-        transition={{ type: 'spring', stiffness: 500, damping: 26 }}
-        className="quick-add-btn grid h-9 w-9 shrink-0 place-items-center rounded-full text-white"
-        style={{ background: 'var(--accent)' }}
       >
-        <Icon name="plus" size={19} strokeWidth={2.6} />
-      </motion.button>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden>
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </button>
     </div>
   )
 }

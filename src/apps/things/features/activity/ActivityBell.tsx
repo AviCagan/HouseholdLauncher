@@ -82,19 +82,31 @@ export function ActivityBell() {
         fire('tap')
         openSheet({ kind: 'activity' })
       }}
-      aria-label={unread > 0 ? `Activity — ${unread} unread` : 'Activity'}
-      className="relative grid h-9 w-9 place-items-center rounded-full"
-      style={{
-        background: 'var(--surface-2)',
-        border: '1px solid var(--border)',
-        color: 'var(--text-dim)',
-      }}
+      aria-label={unread > 0 ? `Activity, ${unread} new` : 'Activity'}
+      className="t-head-btn"
+      style={{ width: 40 }}
     >
-      <Icon name="bell" size={17} />
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+        <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+        <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
+      </svg>
       {unread > 0 && (
         <span
-          className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold text-white"
-          style={{ background: 'var(--danger)' }}
+          className="absolute grid place-items-center"
+          style={{
+            top: -4,
+            right: -4,
+            minWidth: 18,
+            height: 18,
+            padding: '0 3px',
+            borderRadius: 9,
+            background: 'var(--t-red, var(--danger))',
+            color: '#fff',
+            fontSize: 11,
+            fontWeight: 800,
+            border: '2px solid var(--t-paper, var(--bg))',
+            boxSizing: 'border-box',
+          }}
         >
           {unread > 9 ? '9+' : unread}
         </span>

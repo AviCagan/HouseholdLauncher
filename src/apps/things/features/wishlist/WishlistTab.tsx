@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { ThingsRail } from '../settings/ThingsRail'
 import { Screen, Section, EmptyState } from '@/components/shell/Screen'
 import { Icon } from '@/components/primitives/Icon'
 import { useData, dataActions } from '@/store/useData'
@@ -47,6 +48,7 @@ export function WishlistTab() {
     <Screen
       title="Wishlist"
       count={active.length}
+      action={<ThingsRail />}
       subtitle={
         total > 0 ? (
           <span className="text-[13px]" style={{ color: 'var(--text-dim)' }}>

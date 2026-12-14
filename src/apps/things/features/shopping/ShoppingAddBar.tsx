@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { QuickAdd } from '@/components/shell/QuickAdd'
 import { Icon } from '@/components/primitives/Icon'
@@ -10,6 +10,7 @@ import { unfurl, isUrl, domainOf } from '@/lib/unfurl'
 import { newId } from '@/data/adapter'
 import type { Urgency } from '@/data/types'
 import { toast } from 'sonner'
+import { splitQuantity, storeShort } from './shoppingView'
 
 /** Quick-add carrying a store chip, so items land in the right group as typed. */
 export function ShoppingAddBar() {
@@ -18,6 +19,14 @@ export function ShoppingAddBar() {
   const openSheet = useUI((s) => s.openSheet)
   const [storeId, setStoreId] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
+
+  // Narrowing the list to one store points the add bar at it too: what you
+  // type while looking at a store's card belongs on that card.
+  const filter = useUI((s) => s.shopFilter)
+  useEffect(() => {
+    if (filter === 'all') return
+    setStoreId(filter === 'anywhere' ? null : filter)
+  }, [filter])
   const barRef = useRef<HTMLDivElement>(null)
 
   /**
@@ -116,9 +125,8 @@ export function ShoppingAddBar() {
       </AnimatePresence>
 
       <QuickAdd
-        placeholder={
-          store?.is_online ? `Add or paste a link to ${store.name}…` : store ? `Add to ${store.name}…` : 'Add an item…'
-        }
+        showUrgency={false}
+        placeholder={store?.is_online ? `Add or paste a link to ${store.name}…` : 'Add an item… “2 avocados”'}
         onSubmit={async (title: string, urgency: Urgency) => {
           // Online stores can carry a product link, the same way wishlist
           // items do: add immediately using the domain as a placeholder title
@@ -143,7 +151,8 @@ export function ShoppingAddBar() {
             })
             return
           }
-          await dataActions.addShoppingItem(title, urgency, storeId, profileId)
+          const { title: name, quantity } = splitQuantity(title)
+          await dataActions.addShoppingItem(name, urgency, storeId, profileId, quantity)
         }}
         leading={
           <button
@@ -152,15 +161,20 @@ export function ShoppingAddBar() {
               fire('tap')
               setPicking((p) => !p)
             }}
-            aria-label="Choose store"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full"
+            aria-label={store ? `Store: ${store.name}. Change` : 'Store: none. Choose one'}
+            className="shrink-0"
             style={{
-              background: store ? store.color_hex : 'transparent',
-              color: store ? '#fff' : 'var(--text-faint)',
-              border: `1.5px solid ${store ? store.color_hex : 'var(--border-strong)'}`,
+              height: 34,
+              padding: '0 10px',
+              borderRadius: 14,
+              border: store ? '2px solid var(--t-ink)' : '2px dashed var(--t-ink-faint)',
+              background: store ? `color-mix(in oklab, ${store.color_hex} 22%, var(--t-card))` : 'transparent',
+              color: store ? 'var(--t-ink)' : 'var(--t-ink-dim)',
+              font: '800 12px Inter, system-ui, sans-serif',
+              whiteSpace: 'nowrap',
             }}
           >
-            <Icon name="cart" size={14} strokeWidth={2.4} />
+            {store ? storeShort(store.name) : 'Any'}
           </button>
         }
       />

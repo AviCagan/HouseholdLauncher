@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
-import { TabDock } from '@/components/shell/TabDock'
+import { motion } from 'motion/react'
 import { QuickAdd } from '@/components/shell/QuickAdd'
+import { KeepTabs } from '@/components/shell/KeepAlive'
+import { useShown } from '@/components/shell/shown'
+import { parseQuickAdd } from '@/launcher/quickAdd'
+import { normalizeUrgency } from '@/data/types'
+import { ThingsDock } from './ThingsDock'
 import { TodosTab } from './features/todos/TodosTab'
 import { ChoresTab } from './features/chores/ChoresTab'
 import { ChoreAddBar } from './features/chores/ChoreAddBar'
@@ -37,6 +41,11 @@ import { useNanoScreen } from '@/launcher/nano/context'
  *
  * The look — graph paper, ink outlines, label tape — is scoped by the
  * `things` class on the root; see things.css for how it is done.
+ *
+ * On a phone (approved Dec 14 design) each tab draws its own header buttons,
+ * and the bottom is one floating card: the add row for the tab you're on over
+ * the tab row, with the way home at its left. Tabs are kept alive once
+ * visited (KeepTabs), so switching is a reveal, not a rebuild.
  */
 export function ThingsApp() {
   const profileId = useProfile((s) => s.profileId)
@@ -45,6 +54,7 @@ export function ThingsApp() {
   useNanoScreen(tab)
   const consumeDeepLink = useLauncher((s) => s.consumeDeepLink)
   const desktop = useDesktop()
+  const shown = useShown()
 
   // The to-do just added, awaiting an optional deadline. Ignoring the prompt is
   // a valid answer, so this clears itself rather than blocking anything.
@@ -68,14 +78,15 @@ export function ThingsApp() {
     }
   }, [consumeDeepLink, setTab])
 
-  // The walkthrough, once per person per device.
+  // The walkthrough, once per person per device — and only once Things is
+  // actually on screen (it may have been built ahead of time, hidden).
   useEffect(() => {
-    if (!profileId || tourSeen(profileId)) return
+    if (!shown || !profileId || tourSeen(profileId)) return
     // One frame of the app first — opening straight onto a dimmed overlay
     // reads as a loading screen rather than a welcome.
     const timer = setTimeout(() => useUI.getState().startTour(), 450)
     return () => clearTimeout(timer)
-  }, [profileId])
+  }, [profileId, shown])
 
   /*
     The add bar for the tab you're on.
@@ -94,10 +105,17 @@ export function ThingsApp() {
             onDone={() => setPendingDeadline(null)}
           />
           <QuickAdd
-            placeholder="Add a to-do…"
-            onSubmit={async (title, urgency) => {
-              const id = await dataActions.addTodo(title, urgency, profileId)
-              if (id) setPendingDeadline({ id, title })
+            showUrgency={false}
+            placeholder="Add a to-do… try “dentist friday”"
+            onSubmit={async (text, urgency) => {
+              // "dentist friday" → "Dentist", due Friday; "urgent" in the
+              // words makes it urgent. Same matcher as the home screen's line.
+              const q = parseQuickAdd(text)
+              const parsed = q?.kind === 'todos' ? q : null
+              const title = parsed ? parsed.title : text
+              const level = parsed && parsed.urgency > urgency ? normalizeUrgency(parsed.urgency) : urgency
+              const id = await dataActions.addTodo(title, level, profileId, parsed?.dueAt ?? null)
+              if (id && !parsed?.dueAt) setPendingDeadline({ id, title })
             }}
           />
         </div>
@@ -137,7 +155,7 @@ export function ThingsApp() {
   )
 
   return (
-    <div className="things flex h-full flex-col overflow-hidden">
+    <div className="things relative flex h-full flex-col overflow-hidden">
       {/* Laptop: the dock's four tabs become a strip along the top, with
           the rail beside them and the add bar underneath — one place to
           look, nothing floating over the list. */}
@@ -187,40 +205,26 @@ export function ThingsApp() {
       )}
 
       <div className="relative min-h-0 flex-1">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={tab}
-            className="h-full"
-            initial={{ opacity: 0, x: 12 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -12 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-          >
-            {tab === 'todos' && <TodosTab />}
-            {tab === 'chores' && <ChoresTab />}
-            {tab === 'shopping' && <ShoppingTab />}
-            {tab === 'wishlist' && <WishlistTab />}
-          </motion.div>
-        </AnimatePresence>
-
-        {!desktop && (
-          <div
-            className="absolute right-4 z-40 flex items-center gap-2"
-            style={{ top: 'max(var(--safe-top), 14px)' }}
-          >
-            {rail}
-          </div>
-        )}
+        <KeepTabs
+          active={tab}
+          render={(key) =>
+            key === 'todos' ? <TodosTab /> : key === 'chores' ? <ChoresTab /> : key === 'shopping' ? <ShoppingTab /> : <WishlistTab />
+          }
+          className="relative h-full"
+        />
       </div>
 
-      {/* Sits clear of the dock: 6px padding + 54px slot + 6px + 10px margin. */}
+      {/* The bottom card: this tab's add row over the tab row. */}
       {!desktop && (
-        <div className="pointer-events-none fixed inset-x-0 z-50 safe-bottom" style={{ bottom: 86 }}>
+        <div
+          className="t-bottom pointer-events-auto absolute z-50"
+          style={{ left: 12, right: 12, bottom: 'calc(var(--safe-bottom) + 14px)' }}
+        >
           {addBar}
+          <ThingsDock />
         </div>
       )}
 
-      {!desktop && <TabDock />}
       <ItemEditSheet />
       {/* Mounted here, not inside the header rail: the rail is an absolutely
           positioned z-40 element, which establishes a stacking context that

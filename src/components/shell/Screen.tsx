@@ -3,7 +3,13 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Icon } from '../primitives/Icon'
 import { fire } from '@/lib/haptics'
 
-/** Standard tab layout: sticky header, scrolling body, room for the dock. */
+/**
+ * Standard tab layout: header, scrolling body, room for the bottom card.
+ *
+ * The header is the approved Dec 14 one: the title with a highlighter through
+ * it, the count beside it, and the tab's own buttons on the right. The body
+ * clears the floating add-and-tabs card at the bottom.
+ */
 export function Screen({
   title,
   count,
@@ -13,37 +19,28 @@ export function Screen({
 }: {
   title: string
   count?: number
-  /** Sits under the title. Keeps wide values clear of the settings button. */
+  /** Sits under the title. */
   subtitle?: ReactNode
   action?: ReactNode
   children: ReactNode
 }) {
   return (
     <div className="flex h-full flex-col">
-      {/* Reserves the lane occupied by the floating header rail so per-tab
-          actions can never slide underneath it. The rail is two 36px buttons
-          with an 8px gap, 16px from the right edge — 96px — plus a little
-          breathing room. It was sized for one button, which is why the bell
-          landed on top of Shopping's Plan trip button. */}
-      <header className="shrink-0 pb-2 pl-5 pr-[104px] pt-[max(var(--safe-top),0.75rem)] lg:px-6 lg:pt-5">
-        <div className="flex items-end justify-between gap-3">
+      <header className="shrink-0 px-4 pt-[max(var(--safe-top),16px)] lg:px-6 lg:pt-5">
+        <div className="flex items-center justify-between gap-3">
           {/* min-w-0 so a long action keeps its own width and squeezes the
               title instead of wrapping itself onto two lines. */}
-          <h1 className="min-w-0 truncate text-[27px] font-bold tracking-tight">
-            <span className="screen-title">{title}</span>
-            {count !== undefined && count > 0 && (
-              <span className="ml-2 text-[16px] font-semibold" style={{ color: 'var(--text-faint)' }}>
-                {count}
-              </span>
-            )}
-          </h1>
-          {action}
+          <div className="flex min-w-0 items-baseline gap-2">
+            <h1 className="screen-title truncate text-[27px] font-bold tracking-tight">{title}</h1>
+            {count !== undefined && count > 0 && <span className="screen-count shrink-0">{count}</span>}
+          </div>
+          {action && <div className="flex shrink-0 items-center gap-1.5">{action}</div>}
         </div>
         {subtitle && <div className="pt-0.5">{subtitle}</div>}
       </header>
 
-      {/* Bottom padding clears the quick-add bar and the floating dock. */}
-      <div className="scroll-y min-h-0 flex-1 px-3 pb-[205px] lg:px-6 lg:pb-12">{children}</div>
+      {/* Bottom padding clears the floating add-and-tabs card. */}
+      <div className="scroll-y min-h-0 flex-1 px-4 pb-[calc(var(--safe-bottom)+170px)] pt-[14px] lg:px-6 lg:pb-12">{children}</div>
     </div>
   )
 }
