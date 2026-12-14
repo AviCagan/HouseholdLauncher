@@ -61,7 +61,10 @@ export function TodosTab() {
             </svg>
             {current.label}
           </button>
-          <ActivityBell />
+          {/* The laptop's strip along the top has the bell already. */}
+          <span className="lg:hidden">
+            <ActivityBell />
+          </span>
         </>
       }
     >

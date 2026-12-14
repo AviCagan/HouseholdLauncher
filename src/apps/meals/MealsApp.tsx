@@ -141,19 +141,10 @@ export function MealsApp() {
           </h1>
           <div className="mm-sub truncate" style={{ marginTop: 3 }}>{subtitle}</div>
         </div>
-        {desktop && (
-          <div className="absolute right-8 top-5 flex items-center gap-2">
-            {ADD_OPTIONS.map((o) => (
-              <button key={o.key} type="button" className="mm-outline" onClick={() => pick(o.key)}>
-                {o.emoji} {o.label}
-              </button>
-            ))}
-          </div>
-        )}
         <nav
           aria-label="Meals sections"
           className="flex lg:mx-auto lg:max-w-[640px]"
-          style={{ margin: '12px 0 0', padding: '4px 0', borderTop: '1px solid var(--mm-ink)', borderBottom: '1px solid var(--mm-ink)' }}
+          style={{ marginTop: 12, padding: '4px 0', borderTop: '1px solid var(--mm-ink)', borderBottom: '1px solid var(--mm-ink)' }}
         >
           {TABS.map((t) => {
             const active = t.key === tab
@@ -181,6 +172,16 @@ export function MealsApp() {
             )
           })}
         </nav>
+        {/* Laptop: the + button's choices laid out under the sections. */}
+        {desktop && (
+          <div className="mx-auto mt-3 flex max-w-[640px] flex-wrap justify-center gap-2">
+            {ADD_OPTIONS.map((o) => (
+              <button key={o.key} type="button" className="mm-outline" onClick={() => pick(o.key)}>
+                {o.emoji} {o.label}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       <KeepTabs
