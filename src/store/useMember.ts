@@ -137,8 +137,8 @@ export function useTiles(): LauncherTile[] {
       unread.set(n.app_id, (unread.get(n.app_id) ?? 0) + 1)
     }
 
-    // Until the live rows are in, the calendar's tables aren't loaded (they are
-    // never in the saved copy), so the saved tile name stands in for them.
+    // Until the live rows are in, the tile name saved with the copy stands in
+    // (the same name the copy's calendar rows give).
     const looks = live ? tileLook(member.id, mkSettings, mkPartner) : (cachedLooks as ReturnType<typeof tileLook>)
     return APPS.filter((app) => memberCanUse(member, app.id, access))
       .map((app) => {

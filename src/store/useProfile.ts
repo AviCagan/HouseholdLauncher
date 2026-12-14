@@ -7,6 +7,7 @@ import { configureHaptics } from '@/lib/haptics'
 import { setSoundEnabled } from '@/lib/sound'
 import { isNative } from '@/lib/platform'
 import { nowIso } from '@/data/adapter'
+import { clearCache, forgetUnlessFor } from '@/data/cache'
 
 /**
  * Fixed IDs so the two profiles are identical across the local adapter and
@@ -110,11 +111,15 @@ export const useProfile = create<ProfileState>((set) => ({
   },
 
   async selectProfile(id) {
+    // Another member on this phone: the saved copy (Calendar rows included)
+    // was theirs, so it goes before anything can draw it.
+    await forgetUnlessFor(id)
     await storeSet(PROFILE_KEY, id)
     set({ profileId: id })
   },
 
   async clearProfile() {
+    await clearCache()
     await storeSet(PROFILE_KEY, null)
     set({ profileId: null })
   },

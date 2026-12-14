@@ -14,14 +14,14 @@ import {
 } from './store/useProfile'
 import { useLauncher } from './store/useLauncher'
 import { isConfigured } from './lib/env'
-import { clearCache, deferredAdapter, readCache } from './data/cache'
+import { clearCache, deferredAdapter } from './data/cache'
 import { startCleanup } from './lib/cleanup'
 import {
   ensurePushRegistered,
   goLive,
   hasSession,
-  hasStoredSession,
   liveAdapter,
+  savedCopyAtBoot,
   startCacheWriter,
   whoAmI,
 } from './launcher/live'
@@ -162,20 +162,19 @@ export default function App() {
       }
 
       /*
-        Signed in before, with a saved copy for this member: draw it now and
-        load the live data behind it. Writes made in the meantime wait for
-        the live adapter (deferredAdapter), so nothing lands on the device-only
-        fallback by mistake.
+        Signed in before, with a saved copy for this member, sign-in and
+        household: draw it now and load the live data behind it. Writes made
+        in the meantime wait for the live adapter (deferredAdapter), so
+        nothing lands on the device-only fallback by mistake. No session on
+        the device means the copy is deleted instead (savedCopyAtBoot).
       */
-      if (hasStoredSession()) {
-        const cached = await readCache(useProfile.getState().profileId)
-        if (cached) {
-          useData.getState().hydrate(cached)
-          useData.setState({ adapter: deferredAdapter(liveAdapter()) })
-          setBoot('ready')
-          void refreshBehind()
-          return
-        }
+      const cached = await savedCopyAtBoot(useProfile.getState().profileId)
+      if (cached) {
+        useData.getState().hydrate(cached)
+        useData.setState({ adapter: deferredAdapter(liveAdapter()) })
+        setBoot('ready')
+        void refreshBehind()
+        return
       }
 
       // Configured but no session yet → a code is owed once on this device.

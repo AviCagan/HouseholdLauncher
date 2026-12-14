@@ -1,13 +1,33 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DataAdapter } from './adapter'
-import { CACHED_TABLES, deferredAdapter, isCacheable, snapshotOf, usable } from './cache'
+
+/*
+  IndexedDB stand-in: the copy lives under one key in the app's own store,
+  so a Map is the whole of it.
+*/
+const idb = new Map<string, unknown>()
+vi.mock('idb-keyval', () => ({
+  get: async (k: string) => idb.get(k),
+  set: async (k: string, v: unknown) => void idb.set(k, structuredClone(v)),
+  del: async (k: string) => void idb.delete(k),
+}))
+
+const { CACHED_TABLES, clearCache, deferredAdapter, forgetUnlessFor, isCacheable, readCache, snapshotOf, usable, writeCache } =
+  await import('./cache')
+
+const KEY = 'launcher:cache:v1'
+const PAT = { profileId: 'p1', account: 'acct-1', household: 'https://sample-one.example' }
+
+beforeEach(() => idb.clear())
 
 describe('what the saved copy holds', () => {
-  it('never includes the Calendar or Med School tables', () => {
-    expect(isCacheable('mk_events')).toBe(false)
-    expect(isCacheable('mk_settings')).toBe(false)
+  it('includes the Calendar tables, and never Med School', () => {
+    expect(isCacheable('mk_events')).toBe(true)
+    expect(isCacheable('mk_settings')).toBe(true)
+    expect(isCacheable('mk_reminders')).toBe(true)
     expect(isCacheable('ms_tasks')).toBe(false)
-    expect(CACHED_TABLES.some((t) => t.startsWith('mk_') || t.startsWith('ms_'))).toBe(false)
+    expect(CACHED_TABLES.some((t) => t.startsWith('ms_'))).toBe(false)
+    expect(CACHED_TABLES).toContain('mk_shared')
   })
 
   it('keeps the everyday tables', () => {
@@ -16,30 +36,108 @@ describe('what the saved copy holds', () => {
     }
   })
 
-  it('copies only cacheable tables out of the store state', () => {
+  it('copies the Calendar rows with the rest, and leaves Med School out', () => {
     const snap = snapshotOf(
-      { todos: [{ id: 't1' }] as never, mk_events: [{ id: 'secret' }] as never, ms_tasks: [{ id: 'm' }] as never },
-      'p1',
+      { todos: [{ id: 't1' }] as never, mk_events: [{ id: 'e1' }] as never, ms_tasks: [{ id: 'm' }] as never },
+      PAT,
       { mikvah: { name: 'Dates' } },
       1000,
     )
     expect(snap.tables.todos).toHaveLength(1)
-    expect('mk_events' in snap.tables).toBe(false)
+    expect(snap.tables.mk_events).toHaveLength(1)
     expect('ms_tasks' in snap.tables).toBe(false)
-    expect(snap).toMatchObject({ v: 1, profileId: 'p1', savedAt: 1000, tileLooks: { mikvah: { name: 'Dates' } } })
+    expect(snap).toMatchObject({ v: 2, ...PAT, savedAt: 1000, tileLooks: { mikvah: { name: 'Dates' } } })
   })
 })
 
 describe('whose copy it is', () => {
-  const snap = snapshotOf({ todos: [] }, 'p1', {})
-  it('is usable only by the member it was saved for', () => {
-    expect(usable(snap, 'p1')).toBe(true)
-    expect(usable(snap, 'p2')).toBe(false)
+  const snap = snapshotOf({ todos: [] }, PAT, {})
+  it('is usable only by the member, sign-in and household it was saved for', () => {
+    expect(usable(snap, PAT)).toBe(true)
+    expect(usable(snap, { ...PAT, profileId: 'p2' })).toBe(false)
+    expect(usable(snap, { ...PAT, account: 'acct-2' })).toBe(false)
+    expect(usable(snap, { ...PAT, household: 'https://sample-two.example' })).toBe(false)
     expect(usable(snap, null)).toBe(false)
   })
   it('rejects anything not in this format', () => {
-    expect(usable({ ...snap, v: 2 }, 'p1')).toBe(false)
-    expect(usable(null, 'p1')).toBe(false)
+    expect(usable({ ...snap, v: 1 }, PAT)).toBe(false)
+    expect(usable({ ...snap, tables: null }, PAT)).toBe(false)
+    expect(usable(null, PAT)).toBe(false)
+  })
+})
+
+describe('wiping the copy', () => {
+  const save = () => writeCache(snapshotOf({ mk_events: [{ id: 'e1' }] as never }, PAT, {}, 5))
+
+  it('reads back its own copy, Calendar rows and all', async () => {
+    await save()
+    const back = await readCache(PAT)
+    expect(back?.tables.mk_events).toEqual([{ id: 'e1' }])
+  })
+
+  it('deletes the copy when another member asks for it — and never returns it', async () => {
+    await save()
+    expect(await readCache({ ...PAT, profileId: 'p2' })).toBeNull()
+    expect(idb.has(KEY)).toBe(false)
+    expect(await readCache(PAT)).toBeNull()
+  })
+
+  it('deletes the copy when the sign-in changed under the same member', async () => {
+    await save()
+    expect(await readCache({ ...PAT, account: 'acct-2' })).toBeNull()
+    expect(idb.has(KEY)).toBe(false)
+  })
+
+  it('deletes the copy when the household changed', async () => {
+    await save()
+    expect(await readCache({ ...PAT, household: 'https://sample-two.example' })).toBeNull()
+    expect(idb.has(KEY)).toBe(false)
+  })
+
+  it('deletes a copy when nobody can be matched to it', async () => {
+    await save()
+    expect(await readCache(null)).toBeNull()
+    expect(idb.has(KEY)).toBe(false)
+  })
+
+  it('deletes an older-format copy', async () => {
+    idb.set(KEY, { v: 1, profileId: 'p1', savedAt: 1, tables: {} })
+    expect(await readCache(PAT)).toBeNull()
+    expect(idb.has(KEY)).toBe(false)
+  })
+
+  it('forgets the copy when the phone switches to another member, keeps it for the same one', async () => {
+    await save()
+    await forgetUnlessFor('p1')
+    expect(idb.has(KEY)).toBe(true)
+    await forgetUnlessFor('p2')
+    expect(idb.has(KEY)).toBe(false)
+  })
+
+  it('forgets the copy when the member is cleared', async () => {
+    await save()
+    await forgetUnlessFor(null)
+    expect(idb.has(KEY)).toBe(false)
+  })
+
+  it('clearCache deletes it outright', async () => {
+    await save()
+    await clearCache()
+    expect(idb.has(KEY)).toBe(false)
+  })
+
+  it('never logs anything while reading, writing or wiping', async () => {
+    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}))
+    await save()
+    await readCache(PAT)
+    await readCache({ ...PAT, profileId: 'p2' })
+    await save()
+    await forgetUnlessFor('p2')
+    await clearCache()
+    for (const spy of spies) {
+      expect(spy).not.toHaveBeenCalled()
+      spy.mockRestore()
+    }
   })
 })
 

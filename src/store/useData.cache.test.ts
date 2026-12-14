@@ -5,18 +5,20 @@ import type { DataAdapter } from '@/data/adapter'
 
 /**
  * Cached-first start: the saved copy is drawn at once, and the live load
- * replaces it. `ready` keeps meaning "live data is in", which is what the
- * Calendar and Med School wait on, since neither is in the copy.
+ * replaces it. `ready` keeps meaning "live data is in": Med School waits on
+ * it (it isn't in the copy), and the Calendar publishes only once it is.
  */
+const OWNER = { profileId: 'p1', account: 'acct-1', household: 'https://sample.example' }
 describe('hydrate from the saved copy', () => {
   const todo = { id: 't1', title: 'Saved to-do' }
   const people = [{ id: 'p1', display_name: 'Pat' }, { id: 'n1', display_name: 'Assistant', role: 'agent' }]
 
   it('puts the saved rows on screen without claiming to be live', () => {
     useData.setState({ ready: false, todos: [], cachedAt: null })
-    useData.getState().hydrate(snapshotOf({ todos: [todo] as never, profiles: people as never }, 'p1', { mikvah: { name: 'Dates' } }, 42))
+    useData.getState().hydrate(snapshotOf({ todos: [todo] as never, profiles: people as never, mk_events: [{ id: 'e1' }] as never }, OWNER, { mikvah: { name: 'Dates' } }, 42))
     const s = useData.getState()
     expect(s.todos).toEqual([todo])
+    expect(s.mk_events).toEqual([{ id: 'e1' }])
     expect(s.ready).toBe(false)
     expect(s.cachedAt).toBe(42)
     expect(s.cachedTileLooks).toEqual({ mikvah: { name: 'Dates' } })

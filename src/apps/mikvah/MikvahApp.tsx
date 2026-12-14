@@ -47,6 +47,8 @@ export function MikvahApp() {
   const cal = useCalendarValue()
   const notSetUp = useData((s) => s.missingTables.some((t) => t.startsWith('mk_')))
   const ready = useData((s) => s.ready)
+  // Drawn from this phone's saved copy until the live rows land (data/cache.ts).
+  const fromCopy = useData((s) => s.cachedAt !== null)
   const goHome = useLauncher((s) => s.goHome)
   const consumeDeepLink = useLauncher((s) => s.consumeDeepLink)
   const desktop = useDesktop()
@@ -79,7 +81,8 @@ export function MikvahApp() {
         </Card>
       )
     }
-    if (!ready) return null
+    // A copy that shows no calendar yet may just be behind: setup waits for the live rows.
+    if (!ready && (!fromCopy || cal.role === 'new')) return null
     if (cal.role === 'him') return <HisView />
     if (!her) return <NewOrSetup cal={cal} />
     return null
@@ -191,7 +194,10 @@ export function MikvahApp() {
           </nav>
         )}
 
-        {her && <Publisher cal={her} />}
+        {/* Live rows only: the saved copy may be behind (a reminder swept,
+            an entry made on her other device), and his view and the reminder
+            queue must never be rebuilt from it. */}
+        {her && ready && <Publisher cal={her} />}
         {(her || cal.role === 'him') && <Sheets />}
       </div>
     </CalendarContext.Provider>
