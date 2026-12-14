@@ -28,6 +28,14 @@ import { useNanoScreen } from '@/launcher/nano/context'
  * gives you a flash of static. See watched.css for the set itself.
  */
 
+/*
+  The set is switched on once per session: the first time Watched is shown.
+  After that, opening it (or coming back to it) shows the picture at once.
+  Module state rather than component state, so it holds even if the app is
+  let go and built again later in the same session.
+*/
+let poweredOn = false
+
 const CHANNELS: { id: WatchTab; n: number; label: string }[] = [
   { id: 'onair', n: 1, label: 'ON AIR' },
   { id: 'shelf', n: 2, label: 'TO BE WATCHED' },
@@ -47,6 +55,7 @@ export function WatchedApp() {
   // and fail on the first add.
   const notSetUp = useData((s) => s.missingTables.some((t) => t.startsWith('watch_')))
   const [staticKey, setStaticKey] = useState(0)
+  const [powering, setPowering] = useState(!poweredOn)
   const desktop = useDesktop()
 
   // A notification tap: the shelf, the lineup, or straight to a rating.
@@ -142,7 +151,15 @@ export function WatchedApp() {
       </header>
 
       <div className="min-h-0 flex-1 px-3 pb-3 pt-1 lg:mx-auto lg:w-full lg:max-w-[1040px]">
-        <div className="tv-screen tv-poweron h-full">
+        <div
+          className={`tv-screen h-full${powering ? ' tv-poweron' : ''}`}
+          onAnimationEnd={(e) => {
+            // Only the power-on itself, not a channel's static bubbling up.
+            if (e.target !== e.currentTarget || e.animationName !== 'tv-poweron') return
+            poweredOn = true
+            setPowering(false)
+          }}
+        >
           {/* Each channel is kept once tuned to, so changing channel is the
               static burst over a ready picture rather than a rebuild (and a
               channel keeps its scroll). Same look as before. */}

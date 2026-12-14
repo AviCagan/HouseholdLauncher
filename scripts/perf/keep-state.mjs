@@ -130,6 +130,43 @@ await page.waitForTimeout(300)
 const after = await scrollerTop()
 check('Meals keeps its scroll position across sections', before > 0 && after === before, `before ${before}, after ${after}`)
 
+await home()
+
+// Things: one gear, in the same place on every list.
+await open('Things')
+const boxes = []
+for (const tab of ['To-do', 'Chores', 'Shopping', 'Wishlist']) {
+  await shown(`nav button:has-text("${tab}")`).click()
+  await page.waitForTimeout(300)
+  const gears = await page.locator('[aria-label="Things settings"] >> visible=true').count()
+  const b = await shown('[aria-label="Things settings"]').boundingBox()
+  boxes.push({ tab, gears, at: b ? `${Math.round(b.x)},${Math.round(b.y)}` : 'none' })
+}
+check(
+  'Things has one gear, in the same place on every list',
+  boxes.every((b) => b.gears === 1 && b.at === boxes[0].at && b.at !== 'none'),
+  boxes.map((b) => `${b.tab} ${b.gears}@${b.at}`).join('; '),
+)
+await shown('nav button:has-text("To-do")').click()
+await page.waitForTimeout(200)
+await home()
+
+// Watched: the power-on plays the first time only.
+const poweringNow = () =>
+  page.evaluate(() => {
+    const el = [...document.querySelectorAll('.tv-screen')].find((x) => x.offsetParent !== null)
+    return el ? el.classList.contains('tv-poweron') : null
+  })
+await page.getByText('Watched', { exact: true }).first().click()
+await page.waitForTimeout(60)
+const first = await poweringNow()
+await page.waitForTimeout(900)
+await home()
+await page.getByText('Watched', { exact: true }).first().click()
+await page.waitForTimeout(60)
+const again = await poweringNow()
+check('Watched powers on the first time only', first === true && again === false, `first ${first}, reopen ${again}`)
+
 await browser.close()
 server.close()
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`)
