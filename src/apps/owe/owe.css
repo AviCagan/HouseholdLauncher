@@ -1,0 +1,137 @@
+/*
+  Owe & Owed — the ledger (approved Dec 14 mockup, "Owe.dc.html").
+
+  Green-ruled account paper with a double red margin, entries on cream cards,
+  amounts in a typewriter face, today's settlements stamped PAID. The paper
+  and ink are fixed rather than themed: a ledger is light in a dark room too,
+  the same way the Meals menu and the Encyclopedia's page are.
+*/
+.owe-ledger {
+  --o-ink: #1c2f22;
+  --o-paper: #eef4e4;
+  --o-card: #fffef8;
+  --o-dim: #48614f;
+  --o-note: #5d7363;
+  --o-green: #1f7a3a;
+  --o-red: #b8402f;
+  --o-rule: #c7dbb8;
+  --o-margin: #d9817c;
+  --o-faded: #8a9a8e;
+  color: var(--o-ink);
+  font-family: Inter, system-ui, sans-serif;
+  line-height: 1.25;
+  background-color: var(--o-paper);
+  background-image:
+    linear-gradient(90deg, transparent 38px, var(--o-margin) 38px 39.5px, transparent 39.5px 42px, var(--o-margin) 42px 43.5px, transparent 43.5px),
+    linear-gradient(transparent 27px, var(--o-rule) 27px 28px);
+  background-size: 100% 100%, 100% 28px;
+  background-attachment: local;
+}
+.owe-ledger .owe-type { font-family: 'Courier Prime', ui-monospace, monospace; font-weight: 700; }
+.owe-ledger .owe-back {
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  background: var(--o-ink);
+  color: var(--o-paper);
+}
+.owe-ledger .owe-card {
+  background: var(--o-card);
+  border: 1.5px solid var(--o-ink);
+  border-radius: 4px;
+  box-shadow: 2px 3px 0 rgb(28 47 34 / 0.25);
+}
+.owe-ledger .owe-row {
+  background: var(--o-card);
+  border: 1.5px solid var(--o-ink);
+  border-radius: 4px;
+  padding: 10px 10px 10px 14px;
+  border-left: 6px solid var(--o-green);
+}
+.owe-ledger .owe-row[data-side='we_owe'] { border-left-color: var(--o-red); }
+.owe-ledger .owe-row--paid { color: var(--o-faded); gap: 12px; }
+.owe-ledger .owe-stamp {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%) rotate(-12deg);
+  padding: 2px 10px;
+  border: 3px double #c0392b;
+  border-radius: 6px;
+  font: 700 20px 'Courier Prime', ui-monospace, monospace;
+  letter-spacing: 0.12em;
+  color: #c0392b;
+  opacity: 0.85;
+  pointer-events: none;
+}
+.owe-ledger .owe-pay {
+  flex: none;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 20px;
+  font: 800 12px Inter, system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+.owe-ledger .owe-pay--in { border: 2px solid var(--o-green); background: transparent; color: var(--o-green); }
+.owe-ledger .owe-pay--out { border: 2px solid var(--o-ink); background: var(--o-ink); color: var(--o-paper); padding: 0 14px; }
+.owe-ledger .owe-pay:active { transform: scale(0.96); }
+.owe-ledger .owe-small {
+  flex: none;
+  border: 0;
+  background: transparent;
+  font: 700 12px Inter, system-ui, sans-serif;
+  color: var(--o-dim);
+  padding: 6px;
+}
+.owe-ledger .owe-note {
+  background: var(--o-card);
+  border: 1.5px dashed var(--o-ink);
+  border-radius: 4px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.owe-ledger .owe-bar {
+  gap: 8px;
+  padding: 8px;
+  border-radius: 26px;
+  background: var(--o-ink);
+  box-shadow: 0 6px 18px rgb(28 47 34 / 0.3);
+}
+.owe-ledger .owe-dir {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 22px;
+  border: 0;
+  background: #2f4a37;
+  color: #b9e6c4;
+  font: 800 12px Inter, system-ui, sans-serif;
+}
+.owe-ledger .owe-field {
+  height: 44px;
+  border: 0;
+  outline: 0;
+  border-radius: 22px;
+  padding: 0 12px;
+  background: #2a4232;
+  color: var(--o-paper);
+  font: 600 15px Inter, system-ui, sans-serif;
+}
+.owe-ledger .owe-field.owe-type { font: 700 15px 'Courier Prime', ui-monospace, monospace; }
+.owe-ledger .owe-field::placeholder { color: rgb(238 244 228 / 0.55); }
+.owe-ledger .owe-add {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  border: 0;
+  background: #7fd18f;
+  color: var(--o-ink);
+}
+.owe-ledger .owe-suggest {
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: 600 12px Inter, system-ui, sans-serif;
+  background: var(--o-card);
+  border: 1.5px solid var(--o-ink);
+  color: var(--o-ink);
+}

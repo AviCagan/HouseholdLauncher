@@ -34,7 +34,6 @@ const PAPER: Record<string, string> = {
 export function AppHost({ appId }: { appId: string }) {
   const app = appById(appId)
   const allowed = useHasApp(appId)
-  const goHome = useLauncher((s) => s.goHome)
 
   if (!app) {
     return (
@@ -70,13 +69,7 @@ export function AppHost({ appId }: { appId: string }) {
     <>
       <LoadFailed appId={appId} name={app.name}>
         <Suspense fallback={<div className="h-full" style={{ background: PAPER[appId] ?? 'var(--bg)' }} />}>
-          {appId === 'owe' ? (
-            <AppFrame name={app.name} color={app.color} onBack={goHome}>
-              <AppBody appId={appId} />
-            </AppFrame>
-          ) : (
-            <AppBody appId={appId} />
-          )}
+          <AppBody appId={appId} />
         </Suspense>
       </LoadFailed>
       <NanoButton appId={appId} />
@@ -121,47 +114,6 @@ class LoadFailed extends Component<{ appId: string; name: string; children: Reac
       />
     )
   }
-}
-
-/**
- * Header with a way back to the home screen.
- *
- * Things brings its own chrome — a four-tab dock with no room for this — and
- * gets out via the hardware back button or a swipe instead. Every other app
- * gets the frame, so "how do I leave" is never a question.
- */
-function AppFrame({
-  name,
-  color,
-  onBack,
-  children,
-}: {
-  name: string
-  color: string
-  onBack: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <div className="flex h-full flex-col">
-      <header className="flex shrink-0 items-center gap-2 px-2 pb-1 pt-[max(var(--safe-top),0.5rem)] lg:px-6 lg:pt-5">
-        <button
-          onClick={() => {
-            fire('tap')
-            onBack()
-          }}
-          aria-label="Back to home"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full lg:hidden"
-          style={{ color: 'var(--text-dim)' }}
-        >
-          <Icon name="back" size={21} strokeWidth={2.4} />
-        </button>
-        <h1 className="min-w-0 truncate text-[19px] font-bold tracking-tight lg:text-[24px]" style={{ color }}>
-          {name}
-        </h1>
-      </header>
-      <div className="min-h-0 flex-1">{children}</div>
-    </div>
-  )
 }
 
 function Fallback({

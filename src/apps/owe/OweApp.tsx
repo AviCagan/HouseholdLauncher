@@ -13,6 +13,7 @@ import { AddDebtBar } from './AddDebtBar'
 import { DebtEditSheet } from './DebtEditSheet'
 import { SettleSheet } from './SettleSheet'
 import { PaySheet, type PayTarget } from './PaySheet'
+import { Ledger } from './Ledger'
 import {
   PAYMENT_MARK,
   SETTLED_MARK,
@@ -39,7 +40,6 @@ import type { Debt, DebtDirection } from '@/data/types'
  */
 export function OweApp() {
   const desktop = useDesktop()
-  const [direction, setDirection] = useState<DebtDirection>('owed_to_us')
   const [editing, setEditing] = useState<Debt | null>(null)
   const [settling, setSettling] = useState<SettlePlan | null>(null)
   const [paying, setPaying] = useState<PayTarget | null>(null)
@@ -103,6 +103,12 @@ export function OweApp() {
   if (desktop) {
     return (
       <div className="flex h-full flex-col">
+        {/* The title the launcher's plain frame used to draw. */}
+        <header className="shrink-0 px-6 pb-1 pt-5">
+          <h1 className="min-w-0 truncate text-[24px] font-bold tracking-tight" style={{ color: '#3fa96b' }}>
+            Owe &amp; Owed
+          </h1>
+        </header>
         <div className="scroll-y min-h-0 flex-1 px-6 pb-12 pt-1">
           <div className="mx-auto max-w-[1200px]">
             {banners}
@@ -138,20 +144,20 @@ export function OweApp() {
     )
   }
 
+  // A phone gets the ledger (approved Dec 14 design); the laptop keeps the
+  // two lists side by side above.
   return (
-    <div className="flex h-full flex-col">
-      <header className="shrink-0 px-4 pb-2 pt-3">
-        <Switcher direction={direction} onChange={setDirection} debts={debts} />
-      </header>
-
-      <div className="scroll-y min-h-0 flex-1 px-3 pb-[190px]">
-        {banners}
-        {listFor(direction)}
-      </div>
-
-      <AddDebtBar direction={direction} />
+    <>
+      <Ledger
+        onPay={(key, dir) => setPaying({ key, direction: dir })}
+        onSettle={openSettle}
+        onEdit={(debt) => {
+          fire('tap')
+          setEditing(debt)
+        }}
+      />
       {sheets}
-    </div>
+    </>
   )
 }
 
@@ -300,63 +306,6 @@ function SettleBanner({
         Settle
       </button>
     </motion.div>
-  )
-}
-
-/** The two lists, and what each is currently worth. */
-function Switcher({
-  direction,
-  onChange,
-  debts,
-}: {
-  direction: DebtDirection
-  onChange: (d: DebtDirection) => void
-  debts: Debt[]
-}) {
-  const options: { id: DebtDirection; label: string; tone: string }[] = [
-    { id: 'owed_to_us', label: 'Owed to us', tone: 'var(--ok)' },
-    { id: 'we_owe', label: 'We owe', tone: 'var(--warn)' },
-  ]
-
-  return (
-    <div
-      className="relative flex gap-1 rounded-2xl p-1"
-      style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}
-    >
-      {options.map((option) => {
-        const active = option.id === direction
-        const total = outstandingTotal(debts, option.id)
-        return (
-          <button
-            key={option.id}
-            onClick={() => {
-              if (active) return
-              fire('snap')
-              onChange(option.id)
-            }}
-            className="relative flex-1 rounded-xl px-3 py-2.5"
-          >
-            {active && (
-              <motion.span
-                // Shared layoutId so the pill slides between the two options
-                // instead of blinking out and in.
-                layoutId="owe-switcher"
-                className="absolute inset-0 rounded-xl"
-                style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-              />
-            )}
-            <span className="relative block text-[13px] font-semibold">{option.label}</span>
-            <span
-              className="relative mt-0.5 block text-[15px] font-bold tabular-nums"
-              style={{ color: total > 0 ? option.tone : 'var(--text-faint)' }}
-            >
-              {formatPrice(total) || '$0'}
-            </span>
-          </button>
-        )
-      })}
-    </div>
   )
 }
 
