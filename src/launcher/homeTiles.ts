@@ -6,7 +6,7 @@ import { isoDate } from '@/apps/meals/plan'
 import { warranty } from '@/apps/inventory/model'
 import { wordOfTheDay, POS_ABBR } from '@/apps/encyclopedia/lexicon'
 import { reportedPosition } from '@/apps/watched/schedule'
-export { financeTile, type FinanceTile } from '@/apps/finance/model'
+export { financeTile, type FinanceTile } from '@/apps/finance/tile'
 
 /**
  * What each live tile on the home screen says, worked out from the same rows
