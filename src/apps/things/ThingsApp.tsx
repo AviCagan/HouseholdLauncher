@@ -96,10 +96,13 @@ export function ThingsApp() {
     and the panels that hang off it — store, recurrence, price — open
     downwards instead of up (the `lg:flex-col-reverse` on each bar).
   */
+  /*
+    All four stay mounted and only the current one shows, so a half-typed
+    item survives a trip to another tab and back.
+  */
   const addBar = (
     <>
-      {tab === 'todos' && (
-        <div className="flex flex-col gap-2 lg:flex-col-reverse">
+      <div className="flex flex-col gap-2 lg:flex-col-reverse" hidden={tab !== 'todos'}>
           <DeadlinePromptHost
             pending={pendingDeadline}
             onDone={() => setPendingDeadline(null)}
@@ -118,11 +121,16 @@ export function ThingsApp() {
               if (id && !parsed?.dueAt) setPendingDeadline({ id, title })
             }}
           />
-        </div>
-      )}
-      {tab === 'chores' && <ChoreAddBar />}
-      {tab === 'shopping' && <ShoppingAddBar />}
-      {tab === 'wishlist' && <WishAddBar />}
+      </div>
+      <div hidden={tab !== 'chores'}>
+        <ChoreAddBar />
+      </div>
+      <div hidden={tab !== 'shopping'}>
+        <ShoppingAddBar />
+      </div>
+      <div hidden={tab !== 'wishlist'}>
+        <WishAddBar />
+      </div>
     </>
   )
 
