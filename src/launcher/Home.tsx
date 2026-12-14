@@ -10,6 +10,7 @@ import { useNow } from '@/lib/ticker'
 import { normalizeUrgency } from '@/data/types'
 import { prefetchApp } from './appModules'
 import {
+  financeTile,
   homeGreeting,
   inventoryLine,
   oweTile,
@@ -36,8 +37,8 @@ import './home.css'
  * (pointerdown, before the tap lands) if idle time hasn't already.
  *
  * Tiles are looked up by app id in TILES below. An app with no entry (a new
- * one — Finance, when it comes) gets the plain tile, so adding an app never
- * needs this screen changed first.
+ * one) gets the plain tile, so adding an app never needs this screen changed
+ * first.
  */
 export function Home() {
   const member = useCurrentMember()
@@ -429,6 +430,47 @@ function OweTileView({ tile, onOpen }: TileProps) {
   )
 }
 
+function FinanceTile({ tile, onOpen }: TileProps) {
+  const accounts = useData((s) => s.fin_accounts)
+  const alerts = useData((s) => s.fin_alerts)
+  const txns = useData((s) => s.fin_transactions)
+  const seen = useData((s) => s.fin_alert_seen)
+  // Finance is never in the saved copy, so until the live load lands there is nothing to show yet.
+  const live = useData((s) => s.ready)
+  const me = useProfile((s) => s.profileId)
+  const f = useMemo(() => financeTile(accounts, alerts, txns, seen, me), [accounts, alerts, txns, seen, me])
+  const line = f.alert ?? (!live ? 'Opening the vault…' : f.total ? 'No new alerts' : 'Nothing in the vault yet')
+  return (
+    <TileButton
+      tile={tile}
+      onOpen={onOpen}
+      label={`Finance. ${f.total ? `Cash on hand ${f.total}. ` : ''}${f.alert ? `Newest alert: ${f.alert}` : line}`}
+      className="tile-finance"
+      style={{ position: 'relative', borderRadius: 0, color: 'var(--tf-ink)', background: 'var(--tf-bg)', border: '1.5px solid var(--tf-line)' }}
+    >
+      <svg aria-hidden width="100%" height="100%" viewBox="0 0 390 240" preserveAspectRatio="xMidYMax slice" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+        <defs>
+          <linearGradient id="fin-sky-tile" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" className="tf-sky-a" />
+            <stop offset="1" className="tf-sky-b" />
+          </linearGradient>
+        </defs>
+        <path fill="url(#fin-sky-tile)" d="M0 240V174h30V240z M30 240V148h22V240z M52 240V164h18V240z M70 240V114h26V240z M74 114L83 88L92 114z M96 240V140h20V240z M116 240V94h30V240z M121 94V82h20V94z M146 240V124h24V240z M170 240V56h50V240z M176 56V42h38V56z M182 42V30h26V42z M187 30V20h16V30z M192 20L195 -10L198 20z M220 240V108h24V240z M244 240V82h30V240z M249 82V70h20V82z M274 240V134h20V240z M294 240V102h28V240z M298 102L308 76L318 102z M322 240V144h22V240z M344 240V120h24V240z M349 120V108h14V120z M368 240V160h22V240z" />
+      </svg>
+      <span className="relative" style={{ font: "400 17px Limelight, Georgia, serif", letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--tf-gold)' }}>{tile.app.name}</span>
+      <span className="relative block min-w-0">
+        <span className="block truncate" style={{ font: "400 22px Limelight, Georgia, serif", lineHeight: 1.2 }}>{f.total ?? '—'}</span>
+        <span className="block truncate" style={{ fontSize: 12, fontWeight: 700, color: f.alert ? 'var(--tf-alert)' : 'var(--tf-dim)' }}>
+          {f.alert && (
+            <span aria-hidden style={{ display: 'inline-block', width: 7, height: 7, margin: '0 6px 1px 1px', background: 'var(--tf-gold)', transform: 'rotate(45deg)' }} />
+          )}
+          {line}
+        </span>
+      </span>
+    </TileButton>
+  )
+}
+
 function WatchedTile({ tile, onOpen }: TileProps) {
   const shows = useData((s) => s.watch_shows)
   const line = useMemo(() => watchedLine(shows), [shows])
@@ -547,6 +589,7 @@ function PlainTile({ tile, onOpen }: TileProps) {
 const TILES: Record<string, (p: TileProps) => ReactNode> = {
   meals: MealsTile,
   owe: OweTileView,
+  finance: FinanceTile,
   watched: WatchedTile,
   inventory: InventoryTile,
   encyclopedia: EncyclopediaTile,

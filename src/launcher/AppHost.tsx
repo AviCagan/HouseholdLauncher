@@ -27,6 +27,7 @@ const PAPER: Record<string, string> = {
   things: 'var(--bg)',
   meals: '#fbf4e6',
   owe: '#eef4e4',
+  finance: 'var(--fin-paper, #0a2019)',
   medschool: '#02060c',
   watched: '#1b1410',
 }

@@ -86,4 +86,22 @@
   src: url('../../node_modules/@fontsource/vt323/files/vt323-latin-400-normal.woff2') format('woff2');
 }
 
+/* Finance's Art Deco pair (the approved "Emerald skyline" mockup): Limelight
+   for the name and the big figures, Poiret One for the small capitals. The
+   home tile prints in Limelight too, so it is declared here with the rest. */
+@font-face {
+  font-family: 'Limelight';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('../../node_modules/@fontsource/limelight/files/limelight-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poiret One';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('../../node_modules/@fontsource/poiret-one/files/poiret-one-latin-400-normal.woff2') format('woff2');
+}
+
 .font-inter { font-family: Inter, system-ui, sans-serif; }

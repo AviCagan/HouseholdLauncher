@@ -23,6 +23,7 @@ const LOADERS: Record<string, Loader> = {
   things: () => import('@/apps/things/ThingsApp').then((m) => m.ThingsApp),
   meals: () => import('@/apps/meals/MealsApp').then((m) => m.MealsApp),
   owe: () => import('@/apps/owe/OweApp').then((m) => m.OweApp),
+  finance: () => import('@/apps/finance/FinanceApp').then((m) => m.FinanceApp),
   encyclopedia: () => import('@/apps/encyclopedia/EncyclopediaApp').then((m) => m.EncyclopediaApp),
   watched: () => import('@/apps/watched/WatchedApp').then((m) => m.WatchedApp),
   inventory: () => import('@/apps/inventory/InventoryApp').then((m) => m.InventoryApp),

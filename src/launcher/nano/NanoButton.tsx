@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon } from '@/components/primitives/Icon'
 import { useData } from '@/store/useData'
 import { useCurrentMember } from '@/store/useMember'
@@ -31,6 +31,8 @@ export function NanoButton({ appId }: { appId: string }) {
   const app = appById(appId)
 
   if (!isConfigured() || !nano || nano.is_active === false || !me || !app) return null
+  // The app draws its own, in its header (NanoHeaderButton below).
+  if (app.nano.inHeader) return null
 
   return (
     <>
@@ -59,3 +61,53 @@ export function NanoButton({ appId }: { appId: string }) {
   )
 }
 
+/**
+ * The same button, for an app that puts it in its own header in its own
+ * look (registry: `nano.inHeader`). Draws nothing until the household has a
+ * Nano who is switched on, exactly like the floating one; `fallback` holds
+ * the space meanwhile so the header doesn't shift when she appears.
+ */
+export function NanoHeaderButton({
+  appId,
+  className,
+  style,
+  label = 'Ask Nano',
+  fallback = null,
+  children,
+}: {
+  appId: string
+  className?: string
+  style?: CSSProperties
+  label?: string
+  fallback?: ReactNode
+  children: ReactNode
+}) {
+  const nano = useData((s) => s.nano)
+  const me = useCurrentMember()
+  const [open, setOpen] = useState(false)
+  const app = appById(appId)
+
+  if (!isConfigured() || !nano || nano.is_active === false || !me || !app) return <>{fallback}</>
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          fire('tap')
+          setOpen(true)
+        }}
+        aria-label={label}
+        className={className}
+        style={style}
+      >
+        {children}
+      </button>
+      {open && (
+        <Suspense fallback={null}>
+          <NanoSheet appId={appId} profileId={me.id} isPrivate={app.nano.private === true} onClose={() => setOpen(false)} />
+        </Suspense>
+      )}
+    </>
+  )
+}

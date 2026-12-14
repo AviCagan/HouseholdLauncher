@@ -5,6 +5,11 @@ import type {
   Chore,
   Debt,
   Dish,
+  FinAccount,
+  FinAlert,
+  FinAlertSeen,
+  FinSettings,
+  FinTransaction,
   InventoryItem,
   LexiconEntry,
   Meal,
@@ -432,7 +437,129 @@ export function buildSampleDb(now: Date = new Date()): Db {
     app_access,
     notifications,
     ...sampleCalendar(now),
+    ...sampleFinance(now),
   }
+}
+
+/**
+ * Made-up money: four accounts at the two banks, five weeks of transactions
+ * at invented merchants, and three alerts (a big charge, one Nano flagged,
+ * a low balance), one of them already seen. Last-4s are 0000-style
+ * placeholders and every email reference is an obviously fake hash.
+ */
+function sampleFinance(now: Date): Db {
+  const stamp = new Date(now.getTime() - 50 * DAY).toISOString()
+  const fid = (n: number) => `5a3e0000-0000-4000-8000-f${String(n).padStart(11, '0')}`
+  const ref = (n: number) => n.toString(16).padStart(64, '0')
+  const minutesAgo = (m: number) => new Date(now.getTime() - m * 60_000).toISOString()
+
+  const account = (n: number, institution: FinAccount['institution'], kind: FinAccount['kind'], nickname: string, last4: string, balance: number, seenMinutesAgo: number): FinAccount => ({
+    id: fid(n),
+    institution,
+    kind,
+    nickname,
+    last4,
+    balance_cents: balance,
+    balance_at: minutesAgo(seenMinutesAgo),
+    hidden: false,
+    created_by: null,
+    updated_by: null,
+    created_at: stamp,
+    updated_at: stamp,
+  })
+  const checking = account(1, 'chase', 'checking', 'Everyday', '0000', 312088, 6)
+  const savings = account(2, 'td', 'savings', 'Rainy day', '1111', 529148, 180)
+  const card = account(3, 'chase', 'credit_card', 'Chase card', '2222', 148610, 42)
+  const bills = account(4, 'td', 'checking', 'Bills', '3333', 8230, 95)
+  const fin_accounts = [checking, savings, card, bills]
+
+  let t = 0
+  const fin_transactions: FinTransaction[] = []
+  const txn = (acct: FinAccount, daysAgo: number, hh: number, cents: number, merchant: string, category: string | null, description: string | null = null): FinTransaction => {
+    const n = ++t
+    const posted = at(now, -daysAgo, hh, (n * 7) % 60)
+    const row: FinTransaction = {
+      id: fid(100 + n),
+      account_id: acct.id,
+      posted_at: posted.toISOString(),
+      amount_cents: cents,
+      merchant,
+      description,
+      category,
+      category_by: null,
+      source: 'email',
+      source_ref: ref(4096 + n),
+      created_by: null,
+      updated_by: null,
+      created_at: posted.toISOString(),
+      updated_at: posted.toISOString(),
+    }
+    fin_transactions.push(row)
+    return row
+  }
+
+  // Today and the last few days, then back through last month.
+  txn(card, 0, 9, -585, 'Bean There Cafe', 'Dining')
+  txn(checking, 0, 8, -4210, 'Corner Grocer', 'Groceries')
+  const big = txn(card, 1, 19, -124000, 'ElectroWorld', 'Shopping', 'Laptop')
+  txn(card, 1, 13, -1650, 'Noodle Bar', 'Dining')
+  const odd = txn(card, 2, 23, -8900, 'Night Owl Games', 'Entertainment')
+  txn(checking, 2, 10, -275, 'City Transit', 'Transport')
+  txn(bills, 3, 7, -9640, 'Sample Electric Co', 'Bills & utilities')
+  txn(card, 3, 18, -6233, 'Mega Mart', 'Groceries')
+  txn(checking, 4, 9, 210000, 'Paycheck', 'Income', 'Direct deposit')
+  txn(checking, 4, 9, -50000, 'Transfer to Rainy day', 'Transfers')
+  txn(savings, 4, 9, 50000, 'Transfer from Everyday', 'Transfers')
+  txn(card, 5, 12, -1599, 'Streamly', 'Subscriptions')
+  txn(card, 6, 17, -3412, 'Green Leaf Pharmacy', 'Health')
+  txn(checking, 7, 11, -2890, 'Corner Grocer', 'Groceries')
+  txn(card, 8, 20, -4800, 'Lantern Cinema', 'Entertainment')
+  txn(bills, 9, 8, -5500, 'Sample Phone Co', 'Bills & utilities')
+  txn(card, 10, 14, -2275, 'Hardware Haven', 'Home')
+  txn(checking, 11, 8, -275, 'City Transit', 'Transport')
+  txn(card, 12, 19, 3200, 'Mega Mart', 'Groceries', 'Refund')
+  txn(card, 13, 12, -7840, 'Mega Mart', 'Groceries')
+  txn(checking, 14, 10, -60000, 'Card payment', 'Transfers')
+  txn(card, 14, 10, 60000, 'Payment received', 'Transfers')
+  txn(card, 16, 21, -2150, 'Noodle Bar', 'Dining')
+  txn(checking, 18, 9, 210000, 'Paycheck', 'Income', 'Direct deposit')
+  txn(card, 19, 16, -11900, 'Trailhead Outfitters', 'Shopping')
+  txn(bills, 20, 7, -12000, 'Sample Gas & Heat', 'Bills & utilities')
+  txn(card, 21, 13, -1599, 'Streamly', null)
+  txn(checking, 22, 9, -3315, 'Corner Grocer', 'Groceries')
+  txn(card, 24, 18, -2600, 'Bean There Cafe', 'Dining')
+  txn(card, 26, 11, -45900, 'Comfy Couch Co', 'Home')
+  txn(checking, 27, 8, -275, 'City Transit', 'Transport')
+  txn(card, 29, 20, -5400, 'Lantern Cinema', 'Entertainment')
+  txn(card, 31, 12, -8800, 'Mega Mart', 'Groceries')
+  txn(bills, 33, 7, -9100, 'Sample Electric Co', 'Bills & utilities')
+  txn(card, 35, 15, -3100, 'Green Leaf Pharmacy', 'Health')
+  txn(checking, 36, 9, -18000, 'Riverside Dental', null, 'Cleaning')
+
+  const alert = (n: number, kind: FinAlert['kind'], acct: FinAccount, extra: Partial<FinAlert>): FinAlert => ({
+    id: fid(900 + n),
+    kind,
+    account_id: acct.id,
+    transaction_id: null,
+    amount_cents: null,
+    threshold_cents: null,
+    note: null,
+    as_of: stamp,
+    created_by: null,
+    updated_by: null,
+    created_at: stamp,
+    updated_at: stamp,
+    ...extra,
+  })
+  const fin_alerts: FinAlert[] = [
+    alert(1, 'large', card, { transaction_id: big.id, amount_cents: big.amount_cents, threshold_cents: 50000, as_of: big.posted_at, created_at: big.posted_at }),
+    alert(2, 'unusual', card, { transaction_id: odd.id, note: 'First charge here, late at night', as_of: odd.posted_at, created_at: odd.posted_at }),
+    alert(3, 'low_balance', bills, { amount_cents: bills.balance_cents, threshold_cents: 10000, as_of: bills.balance_at!, created_at: bills.balance_at! }),
+  ]
+  const fin_alert_seen: FinAlertSeen[] = [{ id: fid(990), alert_id: fin_alerts[1].id, profile_id: SAMPLE_ME, seen_at: minutesAgo(600) }]
+  const fin_settings: FinSettings[] = [{ singleton: true, alert_over_cents: 50000, low_balance_cents: 10000, updated_by: null, updated_at: stamp }]
+
+  return { fin_accounts, fin_transactions, fin_alerts, fin_alert_seen, fin_settings }
 }
 
 /**

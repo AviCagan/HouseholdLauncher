@@ -1,0 +1,359 @@
+/*
+  Finance — "Emerald skyline" (approved Dec 14 mockup,
+  Finance-Style-17-Emerald-Skyline.dc.html).
+
+  Art Deco: deep emerald under a gold city skyline, gold rules and frames,
+  Limelight for the name and the big figures, Poiret One for the small
+  capitals, Inter for everything read at length. The vault is a framed
+  plaque with a stepped pediment; accounts are emerald cards with a gold
+  edge; the newest alert is a cream band.
+
+  By night (the default, as approved) it is the mockup. By day (the phone's
+  light mode, or the light theme chosen in settings) it is the same building
+  in daylight: ivory stone, emerald ink, a darker gold so the rules still
+  read, the skyline in emerald. The section bar and the alert band stay
+  emerald by day, so the character holds. OLED takes the night to true black.
+
+  Every colour goes through a variable, so the themes differ only here. The
+  sheets (which sit outside the app's tree only in style) take the same
+  variables through .fin-sheet.
+*/
+.fin,
+.fin-sheet {
+  --fin-paper: #0a2019;
+  --fin-bg: radial-gradient(130% 50% at 50% 0%, #17473a 0%, #0a2019 55%, #06140f 100%);
+  --fin-ink: #f2ead4;
+  --fin-dim: #b9c4b4;
+  --fin-gold: #d9b56c;
+  --fin-gold-ink: #e8cc8a;
+  --fin-gold-deep: #8f7a45;
+  --fin-card: #0e2c24;
+  --fin-card-edge: #3f6a55;
+  --fin-frame: #0a2019;
+  --fin-rule: rgb(63 106 85 / 0.55);
+  --fin-out: #f0a08a;
+  --fin-in: #a8dfb6;
+  --fin-band: #f2ead4;
+  --fin-band-ink: #10241d;
+  --fin-band-dim: #4a5a50;
+  --fin-nav: #06140f;
+  --fin-nav-ink: #f2ead4;
+  --fin-on-gold: #10241d;
+  --fin-field: #0e2c24;
+  --fin-sky: #d9b56c;
+  --fin-sky-a1: 0.3;
+  --fin-sky-a2: 0;
+  --fin-star: 0.55;
+  --fin-sheet-bg: #0b241c;
+  --fin-scrim-edge: rgb(6 20 15 / 0.0);
+  color-scheme: dark;
+}
+
+/* Daylight: the phone's light mode, unless a dark theme was chosen; or the light theme. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']):not([data-theme='oled']) .fin,
+  :root:not([data-theme='dark']):not([data-theme='oled']) .fin-sheet {
+    --fin-paper: #f6efdc;
+    --fin-bg: radial-gradient(130% 50% at 50% 0%, #fffaf0 0%, #f6efdc 55%, #ede1c4 100%);
+    --fin-ink: #10241d;
+    --fin-dim: #52645a;
+    --fin-gold: #b08d3e;
+    --fin-gold-ink: #85651f;
+    --fin-gold-deep: #c4ab70;
+    --fin-card: #fffbf2;
+    --fin-card-edge: #d8c9a0;
+    --fin-frame: #fffbf2;
+    --fin-rule: rgb(176 141 62 / 0.35);
+    --fin-out: #a9472a;
+    --fin-in: #23744a;
+    --fin-band: #0e2c24;
+    --fin-band-ink: #f2ead4;
+    --fin-band-dim: #b9c4b4;
+    --fin-nav: #0e2c24;
+    --fin-nav-ink: #f2ead4;
+    --fin-on-gold: #10241d;
+    --fin-field: #fffbf2;
+    --fin-sky: #1d5a47;
+    --fin-sky-a1: 0.22;
+    --fin-sky-a2: 0;
+    --fin-star: 0;
+    --fin-sheet-bg: #fbf5e6;
+    color-scheme: light;
+  }
+}
+:root[data-theme='light'] .fin,
+:root[data-theme='light'] .fin-sheet {
+  --fin-paper: #f6efdc;
+  --fin-bg: radial-gradient(130% 50% at 50% 0%, #fffaf0 0%, #f6efdc 55%, #ede1c4 100%);
+  --fin-ink: #10241d;
+  --fin-dim: #52645a;
+  --fin-gold: #b08d3e;
+  --fin-gold-ink: #85651f;
+  --fin-gold-deep: #c4ab70;
+  --fin-card: #fffbf2;
+  --fin-card-edge: #d8c9a0;
+  --fin-frame: #fffbf2;
+  --fin-rule: rgb(176 141 62 / 0.35);
+  --fin-out: #a9472a;
+  --fin-in: #23744a;
+  --fin-band: #0e2c24;
+  --fin-band-ink: #f2ead4;
+  --fin-band-dim: #b9c4b4;
+  --fin-nav: #0e2c24;
+  --fin-nav-ink: #f2ead4;
+  --fin-on-gold: #10241d;
+  --fin-field: #fffbf2;
+  --fin-sky: #1d5a47;
+  --fin-sky-a1: 0.22;
+  --fin-sky-a2: 0;
+  --fin-star: 0;
+  --fin-sheet-bg: #fbf5e6;
+  color-scheme: light;
+}
+:root[data-theme='oled'] .fin,
+:root[data-theme='oled'] .fin-sheet {
+  --fin-paper: #000;
+  --fin-bg: radial-gradient(130% 45% at 50% 0%, #0d3227 0%, #020a07 55%, #000 100%);
+  --fin-card: #04140f;
+  --fin-frame: #000;
+  --fin-nav: #000;
+  --fin-field: #04140f;
+  --fin-sheet-bg: #020a07;
+}
+
+.fin {
+  position: relative;
+  color: var(--fin-ink);
+  background: var(--fin-paper);
+  background-image: var(--fin-bg);
+  font-family: Inter, system-ui, sans-serif;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The sheets: the shared Sheet panel reads these names. */
+.fin-sheet {
+  --bg-elevated: var(--fin-sheet-bg);
+  --border: var(--fin-gold-deep);
+  --border-strong: var(--fin-gold-deep);
+  --surface-2: var(--fin-card);
+  --text-dim: var(--fin-dim);
+  color: var(--fin-ink);
+  font-family: Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.fin-sheet h2 {
+  font: 400 19px Limelight, Georgia, serif;
+  letter-spacing: 0.06em;
+  color: var(--fin-gold-ink);
+}
+
+.fin-deco { font-family: Limelight, Georgia, serif; font-weight: 400; }
+.fin-caps {
+  font-family: 'Poiret One', Inter, sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  color: var(--fin-gold-ink);
+}
+.fin-dim { color: var(--fin-dim); }
+.fin-gold { color: var(--fin-gold-ink); }
+.fin-out { color: var(--fin-out); }
+.fin-in { color: var(--fin-in); }
+
+/* The skyline and its stars, behind everything. */
+.fin-sky-a { stop-color: var(--fin-sky); stop-opacity: var(--fin-sky-a1); }
+.fin-sky-b { stop-color: var(--fin-sky); stop-opacity: var(--fin-sky-a2); }
+.fin-stars { fill: var(--fin-gold); fill-opacity: var(--fin-star); }
+
+/* Square, gold-ruled buttons: the way back, Nano. */
+.fin-square {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--fin-gold);
+  background: transparent;
+  color: var(--fin-gold-ink);
+}
+
+/* The vault plaque. */
+.fin-frame {
+  position: relative;
+  padding: 5px;
+  border: 1.5px solid var(--fin-gold);
+  background: var(--fin-frame);
+}
+.fin-frame-inner { border: 1px solid var(--fin-gold-deep); }
+.fin-pediment { fill: var(--fin-frame); stroke: var(--fin-gold); }
+
+.fin-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: var(--fin-ink);
+  padding: 13px 12px 12px;
+  background: var(--fin-card);
+  border: 1px solid var(--fin-card-edge);
+  border-left: 3px solid var(--fin-gold);
+}
+
+.fin-band {
+  background: var(--fin-band);
+  color: var(--fin-band-ink);
+}
+.fin-band .fin-band-dim { color: var(--fin-band-dim); }
+.fin-diamond {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: 0 3px;
+  border: 1.5px solid var(--fin-gold);
+  background: transparent;
+  transform: rotate(45deg);
+  display: grid;
+  place-items: center;
+}
+.fin-band .fin-diamond { background: var(--fin-band-ink); border-color: var(--fin-band-ink); }
+.fin-diamond > span { transform: rotate(-45deg); color: var(--fin-gold-ink); font: 800 14px Inter, sans-serif; }
+.fin-band .fin-diamond > span { color: var(--fin-band); }
+.fin-band-button {
+  flex: none;
+  height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  font: 800 12px Inter, sans-serif;
+  color: inherit;
+}
+
+.fin-dashed { border: 1px dashed var(--fin-gold-deep); }
+
+.fin-bar { height: 8px; border: 1px solid var(--fin-gold-deep); }
+.fin-bar > span { display: block; height: 100%; background: var(--fin-gold); }
+.fin-bar.fin-bar-last > span { background: repeating-linear-gradient(-45deg, var(--fin-gold-deep) 0 2px, transparent 2px 5px); }
+
+/* The section bar, floating over the bottom. */
+.fin-nav {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--safe-bottom) + 14px);
+  display: flex;
+  padding: 5px;
+  background: var(--fin-nav);
+  border: 1.5px solid var(--fin-gold);
+  z-index: 20;
+}
+.fin-nav button {
+  position: relative;
+  flex: 1;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--fin-nav-ink);
+  font: 700 11px Inter, sans-serif;
+  letter-spacing: 0.14em;
+}
+.fin-nav button[aria-current='page'] {
+  background: var(--fin-gold);
+  color: var(--fin-on-gold);
+  font-weight: 800;
+}
+.fin-count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--fin-out);
+  color: #10241d;
+  font: 800 10px/16px Inter, sans-serif;
+  letter-spacing: 0;
+}
+
+/* Ledger controls. */
+.fin-field {
+  width: 100%;
+  height: 44px;
+  padding: 0 40px 0 38px;
+  border: 1.5px solid var(--fin-gold);
+  background: var(--fin-field);
+  color: var(--fin-ink);
+  font: 500 15px Inter, system-ui, sans-serif;
+  border-radius: 0;
+  outline: none;
+}
+.fin-field::placeholder { color: var(--fin-dim); opacity: 0.85; }
+.fin-field:focus-visible { box-shadow: 0 0 0 2px var(--fin-gold-deep); }
+.fin-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 16px;
+}
+.fin-chips::-webkit-scrollbar { display: none; }
+.fin-chip {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--fin-gold-deep);
+  background: transparent;
+  color: var(--fin-ink);
+  font: 600 12.5px Inter, sans-serif;
+  white-space: nowrap;
+}
+.fin-chip[aria-pressed='true'] {
+  background: var(--fin-gold);
+  border-color: var(--fin-gold);
+  color: var(--fin-on-gold);
+  font-weight: 800;
+}
+.fin-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 9px 0;
+  text-align: left;
+  color: var(--fin-ink);
+  background: transparent;
+  border-bottom: 1px solid var(--fin-rule);
+}
+.fin-day { content-visibility: auto; contain-intrinsic-size: auto 240px; }
+
+/* Plain gold-ruled action buttons inside the app and its sheets. */
+.fin-button {
+  height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--fin-gold);
+  background: transparent;
+  color: var(--fin-gold-ink);
+  font: 800 12px Inter, sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.fin-button.fin-solid {
+  background: var(--fin-gold);
+  color: var(--fin-on-gold);
+}
+.fin-button:disabled { opacity: 0.45; }
+.fin-input {
+  width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  border: 1.5px solid var(--fin-gold-deep);
+  background: var(--fin-field);
+  color: var(--fin-ink);
+  font: 600 16px Inter, system-ui, sans-serif;
+  border-radius: 0;
+  outline: none;
+}
+.fin-input:focus { border-color: var(--fin-gold); }
+
+.fin-skeleton { background: var(--fin-card); opacity: 0.6; }
