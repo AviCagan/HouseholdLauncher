@@ -10,7 +10,7 @@ import { useMealsUI } from './store'
 import { DAY_CAPS, DAY_NAMES, nextWeek, planPrompt, thisWeek, tonight, type MenuNight } from './week'
 
 /**
- * "This week" (approved Dec 14 design, Meals-Plan, which Avi drew himself):
+ * "This week" (approved Dec 14 design, Meals-Plan, edited by hand by the owner):
  * a menu card. Tonight set apart in a box — the dish, what's with it, and
  * what's missing with a button to send it to Shopping — then DINNERS, a line
  * per night to Saturday with its price on a dotted leader, and an invitation
