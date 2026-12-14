@@ -12,9 +12,15 @@ import { setupServiceWorker } from './lib/serviceWorker'
 import { installSafeArea } from './lib/safeArea'
 import { startAppUpdates } from './lib/appUpdate'
 
+// A sample-data preview (VITE_SAMPLE_DATA=1, always with VITE_LOCAL_ONLY=1)
+// is a page to look at, not an install: no service worker, and its made-up
+// rows go into this browser's local store before the app starts. The import
+// is behind a build-time constant, so ordinary builds don't contain it.
+const preview = import.meta.env.VITE_SAMPLE_DATA === '1'
+
 // Registers on the web, tears down on native — see the module for why the APK
 // must not have one.
-setupServiceWorker()
+if (!preview) setupServiceWorker()
 
 // The Android app's over-the-air updates. First thing on native, because it
 // also confirms to the updater that this bundle started — without that within
@@ -27,8 +33,12 @@ startAppUpdates()
 // the status bar on exactly the devices this exists to fix.
 installSafeArea()
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+async function start() {
+  if (preview) await import('./preview/seed').then((m) => m.seedSampleData()).catch(() => {})
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}
+void start()

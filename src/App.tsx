@@ -413,7 +413,9 @@ function LocalModeBanner() {
     >
       <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: 'var(--warn)' }} />
       <span className="flex-1 text-[12px]" style={{ color: 'var(--text-dim)' }}>
-        On this device only — not syncing yet
+        {import.meta.env.VITE_SAMPLE_DATA === '1'
+          ? 'Preview with made-up sample data — nothing syncs'
+          : 'On this device only — not syncing yet'}
       </span>
       <button onClick={() => setDismissed(true)} aria-label="Dismiss" style={{ color: 'var(--text-faint)' }}>
         <Icon name="close" size={14} />

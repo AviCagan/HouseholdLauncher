@@ -9,7 +9,8 @@ import { nativeFingerprint } from './scripts/native-fingerprint.mjs'
 // Capacitor serves from https://localhost/ inside the APK, GitHub Pages serves
 // from /Things/. Getting this wrong is a white screen on exactly one target.
 const isNative = process.env.BUILD_TARGET === 'native'
-const base = isNative ? '/' : '/HouseholdLauncher/'
+// PREVIEW_BASE: a sample-data preview served from wherever it's put ("./").
+const base = process.env.PREVIEW_BASE ?? (isNative ? '/' : '/HouseholdLauncher/')
 
 /*
   Baked into every build so Settings can show exactly what's installed.
