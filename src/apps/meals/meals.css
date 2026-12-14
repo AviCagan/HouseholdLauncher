@@ -274,3 +274,84 @@
     letter-spacing: -0.03em;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   The menu card — approved Dec 14 (Meals-Plan.dc.html, Avi's own edit).
+
+   A printed menu: cream card, brown ink, a brick-red accent, a double rule
+   round the page, Fraunces for the dishes and Inter small capitals for the
+   labels. Fixed, not themed: a printed menu is light with the lights off too,
+   the same as the Meals tile on the home screen.
+
+   The sticker components the other sections still use read the --m-* tokens,
+   so those are pointed at the same paper and ink here; `:root` in front of
+   the selector outranks the dark-theme rules above.
+--------------------------------------------------------------------------- */
+:root .meals.meals-menu {
+  --mm-paper: #fbf4e6;
+  --mm-card: #fffaf0;
+  --mm-ink: #3b2418;
+  --mm-dim: #6b4a36;
+  --mm-day: #7a5a45;
+  --mm-red: #a3341f;
+  --mm-rule: #b89b84;
+
+  --m-paper: var(--mm-paper);
+  --m-card: var(--mm-card);
+  --m-card-2: #f6ecd9;
+  --m-ink: var(--mm-ink);
+  --m-ink-dim: var(--mm-dim);
+  --m-ink-faint: #a88a73;
+  --m-line: var(--mm-ink);
+  --m-tomato: var(--mm-red);
+  --m-tomato-soft: #f1d3c6;
+  --m-butter-soft: #f8e9c4;
+  --m-mint-soft: #e2ecd6;
+  --m-berry-soft: #ece0ef;
+  --m-sky-soft: #e0e9ef;
+
+  color: var(--mm-ink);
+  background-color: var(--mm-paper);
+  background-image: none;
+  font-family: Inter, system-ui, sans-serif;
+  color-scheme: light;
+}
+.meals-menu .mm-serif { font-family: Fraunces, Georgia, serif; }
+.meals-menu .mm-sub { font: italic 500 14px Fraunces, Georgia, serif; color: var(--mm-dim); }
+.meals-menu .mm-caps { font: 700 11px Inter, system-ui, sans-serif; text-transform: uppercase; }
+.meals-menu .mm-plan {
+  height: 40px;
+  border-radius: 2px;
+  border: 1px dashed var(--mm-rule);
+  background: transparent;
+  font: italic 500 15px Fraunces, Georgia, serif;
+  color: var(--mm-day);
+  text-align: left;
+  padding: 0 12px;
+}
+.meals-menu .mm-solid {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 2px;
+  border: 1px solid var(--mm-ink);
+  background: var(--mm-ink);
+  color: var(--mm-paper);
+  font: 700 11px Inter, system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.meals-menu .mm-outline {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 2px;
+  border: 1px solid var(--mm-ink);
+  background: var(--mm-card);
+  color: var(--mm-ink);
+  font: 700 11px Inter, system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.meals-menu .mm-solid:active,
+.meals-menu .mm-outline:active,
+.meals-menu .mm-plan:active { transform: translateY(1px); }

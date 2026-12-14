@@ -45,7 +45,8 @@ interface MealsUI {
 }
 
 export const useMealsUI = create<MealsUI>((set) => ({
-  tab: 'dishes',
+  // "This week" first: the approved Dec 14 Meals opens on the menu.
+  tab: 'plan',
   sheet: null,
   burst: 0,
   setTab: (tab) => set({ tab }),

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Icon } from '@/components/primitives/Icon'
+import { KeepTabs } from '@/components/shell/KeepAlive'
+import { useNow } from '@/lib/ticker'
 import { useData } from '@/store/useData'
 import { useLauncher } from '@/store/useLauncher'
 import { fire } from '@/lib/haptics'
@@ -12,11 +13,13 @@ import { ImportSheet } from './ImportSheet'
 import { MealSheet } from './MealSheet'
 import { MealsTab } from './MealsTab'
 import { PlepTab } from './PlepTab'
+import { WeekTab } from './WeekTab'
+import { thisWeek, weekLine } from './week'
 import { ShelfSheet } from './ShelfSheet'
 import { shelved } from './shelf'
 import { TemplateSheet, TemplatesTab } from './TemplatesTab'
 import { useMealsUI, type MealsTab as TabKey } from './store'
-import { POP, useReduceMotion } from './ui'
+import { useReduceMotion } from './ui'
 import './meals.css'
 import { useNanoScreen } from '@/launcher/nano/context'
 
@@ -32,17 +35,22 @@ import { useNanoScreen } from '@/launcher/nano/context'
  * root; see meals.css for what that buys and why.
  */
 
-const TABS: { key: TabKey; label: string; emoji: string }[] = [
-  { key: 'dishes', label: 'Dishes', emoji: '🥘' },
-  { key: 'meals', label: 'Meals', emoji: '🍽️' },
-  { key: 'templates', label: 'Templates', emoji: '📋' },
-  { key: 'plan', label: 'Plep', emoji: '📆' },
+/* The approved Dec 14 menu's sections, in its order. "This week" is the
+   planner (the laptop still gets the two-week board under it). */
+const TABS: { key: TabKey; label: string; title: string }[] = [
+  { key: 'plan', label: 'This week', title: 'This week' },
+  { key: 'dishes', label: 'Dishes', title: 'Dishes' },
+  { key: 'meals', label: 'Meals', title: 'Meals' },
+  { key: 'templates', label: 'Templates', title: 'Templates' },
 ]
 
 type AddKind = 'dish' | 'import' | 'meal' | 'template'
 
 /** What the add button offers — fanned out of the tomato on a phone, laid along the header on a laptop. */
-const ADD_OPTIONS: { key: AddKind; label: string; emoji: string; tone: string }[] = [
+const ADD_OPTIONS: { key: AddKind | 'shelf'; label: string; emoji: string; tone: string }[] = [
+  // The saved-recipes shelf used to be a star in the header; the menu's
+  // header has no room for it, so it's the first thing the + offers.
+  { key: 'shelf', label: 'Want to try', emoji: '⭐', tone: 'var(--m-butter)' },
   { key: 'meal', label: 'Plan a meal', emoji: '🍽️', tone: 'var(--m-butter)' },
   { key: 'import', label: 'Import a recipe', emoji: '🔗', tone: 'var(--m-sky)' },
   { key: 'dish', label: 'Add a dish', emoji: '🥘', tone: 'var(--m-mint)' },
@@ -64,8 +72,9 @@ export function MealsApp() {
   const onShelf = shelved(dishes).length
   const desktop = useDesktop()
 
-  function pick(kind: AddKind) {
+  function pick(kind: AddKind | 'shelf') {
     setFab(false)
+    if (kind === 'shelf') openSheet({ kind: 'shelf' })
     if (kind === 'dish') openSheet({ kind: 'dish', dish: null })
     if (kind === 'import') openSheet({ kind: 'import' })
     if (kind === 'meal') openSheet({ kind: 'meal', meal: null })
@@ -92,155 +101,98 @@ export function MealsApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [consumeDeepLink])
 
+  const day = new Date(useNow()).toDateString()
+  const weekSummary = useMemo(() => weekLine(thisWeek(meals, dishes, new Date(day))), [meals, dishes, day])
+  const current = TABS.find((t) => t.key === tab) ?? TABS[0]
+  const subtitle =
+    tab === 'plan'
+      ? weekSummary
+      : `${dishes.length - onShelf} ${dishes.length - onShelf === 1 ? 'dish' : 'dishes'} · ${meals.length} ${meals.length === 1 ? 'meal' : 'meals'}${onShelf ? ` · ${onShelf} to try` : ''}`
+
+  /*
+    The approved Dec 14 look: a printed menu. Cream card, a double rule
+    around the page, the section's name set in Fraunces with a line under it
+    in italic, and the sections as small capitals between two rules. The
+    paper is fixed, light in a dark room too, like the menu on the home tile.
+  */
   return (
-    <div className="meals flex h-full flex-col">
-      <header className="shrink-0 px-4 pb-2 pt-[max(var(--safe-top),0.75rem)] lg:px-8 lg:pt-4">
-        <div className="flex items-center gap-3">
-          <motion.button
-            whileTap={{ scale: 0.9, rotate: -8 }}
+    <div className="meals meals-menu relative flex h-full flex-col">
+      <div aria-hidden className="pointer-events-none absolute z-30" style={{ inset: 7, border: '3px double var(--mm-ink)' }} />
+      <header className="relative shrink-0" style={{ padding: 'max(var(--safe-top), 14px) 16px 0' }}>
+        {!desktop && (
+          <button
+            type="button"
             onClick={() => {
               fire('tap')
               goHome()
             }}
-            aria-label="Back to the launcher"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full lg:hidden"
-            style={{ background: 'var(--m-card)', border: '2.5px solid var(--m-line)', boxShadow: 'var(--m-shadow-sm)', color: 'var(--m-ink)' }}
+            aria-label="Back to home"
+            className="grid place-items-center"
+            style={{ position: 'absolute', left: 16, top: 'max(calc(var(--safe-top) + 2px), 16px)', width: 44, height: 44, borderRadius: 22, border: '1px solid var(--mm-ink)', background: 'var(--mm-paper)', color: 'var(--mm-ink)', zIndex: 31 }}
           >
-            <Icon name="back" size={20} strokeWidth={2.8} />
-          </motion.button>
-          <div className="min-w-0 flex-1">
-            <h1 className="m-title relative inline-block text-[28px] leading-none">
-              Meals
-              <svg className="absolute -bottom-1.5 left-0 w-full" height="7" viewBox="0 0 100 7" preserveAspectRatio="none" aria-hidden>
-                <path d="M2 4 Q 15 1, 28 4 T 54 4 T 80 4 T 98 4" fill="none" stroke="var(--m-tomato)" strokeWidth="3" strokeLinecap="round" />
-              </svg>
-            </h1>
-            <p className="mt-1.5 text-[12px] font-bold" style={{ color: 'var(--m-ink-dim)' }}>
-              {dishes.length - onShelf} {dishes.length - onShelf === 1 ? 'dish' : 'dishes'} · {meals.length} {meals.length === 1 ? 'meal' : 'meals'}
-            </p>
-          </div>
-          {/* Laptop: the tabs sit in the title row, and the tomato's three
-              choices are laid out beside them as buttons — no fan to open,
-              nothing floating over the grid. */}
-          {desktop && (
-            <nav
-              className="flex gap-1 rounded-[18px] p-1"
-              style={{ background: 'var(--m-card)', border: '2.5px solid var(--m-line)', boxShadow: 'var(--m-shadow-sm)' }}
-              aria-label="Sections"
-            >
-              {TABS.map((t) => {
-                const active = t.key === tab
-                return (
-                  <button
-                    key={t.key}
-                    onClick={() => {
-                      if (active) return
-                      fire('snap')
-                      setTab(t.key)
-                    }}
-                    aria-current={active ? 'page' : undefined}
-                    className="relative flex items-center gap-1.5 rounded-[13px] px-3.5 py-2 text-[13px] font-extrabold"
-                    style={{ color: active ? '#fff' : 'var(--m-ink)' }}
-                  >
-                    {active && (
-                      <motion.span layoutId="meals-tab" className="absolute inset-0 rounded-[13px]" style={{ background: 'var(--m-tomato)' }} transition={{ type: 'spring', stiffness: 520, damping: 34 }} />
-                    )}
-                    <span className="relative text-[15px] leading-none">{t.emoji}</span>
-                    <span className="relative">{t.label}</span>
-                  </button>
-                )
-              })}
-            </nav>
-          )}
-          {desktop && (
-            <div className="ml-auto flex items-center gap-2">
-              {ADD_OPTIONS.map((o) => (
-                <motion.button
-                  key={o.key}
-                  whileTap={{ x: 2, y: 2 }}
-                  onClick={() => {
-                    fire('snap')
-                    pick(o.key)
-                  }}
-                  className="m-card m-press flex items-center gap-2 px-3.5 py-2 text-[13px] font-extrabold"
-                  style={{ background: o.tone, borderRadius: 999 }}
-                >
-                  <span className="text-[16px] leading-none">{o.emoji}</span>
-                  {o.label}
-                </motion.button>
-              ))}
-            </div>
-          )}
-          {/* The shelf: recipes found and saved for later, behind a star. */}
-          <motion.button
-            whileTap={{ scale: 0.9, rotate: 12 }}
-            onClick={() => {
-              fire('tap')
-              openSheet({ kind: 'shelf' })
-            }}
-            aria-label={onShelf ? `Want to try, ${onShelf} saved` : 'Want to try'}
-            className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full text-[20px]"
-            style={{ background: onShelf ? 'var(--m-butter)' : 'var(--m-card)', border: '2.5px solid var(--m-line)', boxShadow: 'var(--m-shadow-sm)' }}
-          >
-            ⭐
-            {onShelf > 0 && (
-              <span
-                className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10.5px] font-black text-white"
-                style={{ background: 'var(--m-tomato)', border: '2px solid var(--m-line)' }}
-              >
-                {onShelf}
-              </span>
-            )}
-          </motion.button>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+        )}
+        <div className="text-center" style={{ padding: '0 52px' }}>
+          <h1 className="mm-serif" style={{ margin: 0, fontWeight: 800, fontSize: 30, lineHeight: 1.05, letterSpacing: '-0.01em' }}>
+            {current.title}
+          </h1>
+          <div className="mm-sub truncate" style={{ marginTop: 3 }}>{subtitle}</div>
         </div>
-
-        {!desktop && (
-        <nav className="mt-3 flex gap-1.5 rounded-[20px] p-1.5" style={{ background: 'var(--m-card)', border: '2.5px solid var(--m-line)', boxShadow: 'var(--m-shadow-sm)' }} aria-label="Sections">
+        {desktop && (
+          <div className="absolute right-8 top-5 flex items-center gap-2">
+            {ADD_OPTIONS.map((o) => (
+              <button key={o.key} type="button" className="mm-outline" onClick={() => pick(o.key)}>
+                {o.emoji} {o.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <nav
+          aria-label="Meals sections"
+          className="flex lg:mx-auto lg:max-w-[640px]"
+          style={{ margin: '12px 0 0', padding: '4px 0', borderTop: '1px solid var(--mm-ink)', borderBottom: '1px solid var(--mm-ink)' }}
+        >
           {TABS.map((t) => {
             const active = t.key === tab
             return (
               <button
                 key={t.key}
+                type="button"
                 onClick={() => {
                   if (active) return
                   fire('snap')
                   setTab(t.key)
                 }}
                 aria-current={active ? 'page' : undefined}
-                // Emoji over label, not beside it: four labels in a row no
-                // longer fit at a readable size, and "Temp…" is not a tab.
-                className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[14px] px-1 py-1.5 text-[11.5px] font-extrabold"
-                style={{ color: active ? '#fff' : 'var(--m-ink)' }}
+                className="mm-caps grid flex-1 place-items-center"
+                style={{
+                  height: 38,
+                  borderRadius: 2,
+                  letterSpacing: '0.1em',
+                  background: active ? 'var(--mm-ink)' : 'transparent',
+                  color: active ? 'var(--mm-paper)' : 'var(--mm-dim)',
+                }}
               >
-                {active && (
-                  <motion.span layoutId="meals-tab" className="absolute inset-0 rounded-[14px]" style={{ background: 'var(--m-tomato)' }} transition={{ type: 'spring', stiffness: 520, damping: 34 }} />
-                )}
-                <span className="relative text-[16px] leading-none">{t.emoji}</span>
-                <span className="relative max-w-full truncate leading-tight">{t.label}</span>
+                {t.label}
               </button>
             )
           })}
         </nav>
-        )}
       </header>
 
-      <div className="scroll-y min-h-0 flex-1 px-4 pb-[120px] pt-2 lg:px-8 lg:pb-12 lg:pt-3">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={tab}
-            className="lg:mx-auto lg:max-w-[1320px]"
-            initial={{ opacity: 0, y: 10, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.98 }}
-            transition={POP}
-          >
-            {tab === 'dishes' && <DishesTab />}
-            {tab === 'meals' && <MealsTab />}
-            {tab === 'templates' && <TemplatesTab />}
-            {tab === 'plan' && <PlepTab />}
-          </motion.div>
-        </AnimatePresence>
-      </div>
+      <KeepTabs
+        active={tab}
+        className="relative min-h-0 flex-1"
+        paneClassName="absolute inset-0 scroll-y px-4 pt-[14px] lg:px-8"
+        render={(key) => (
+          <div className="lg:mx-auto lg:max-w-[1320px]" style={key === 'plan' && !desktop ? undefined : { paddingBottom: 'calc(var(--safe-bottom) + 110px)' }}>
+            {key === 'plan' ? desktop ? <PlepTab /> : <WeekTab /> : key === 'dishes' ? <DishesTab /> : key === 'meals' ? <MealsTab /> : <TemplatesTab />}
+          </div>
+        )}
+      />
 
       {!desktop && <Fab open={fab} onToggle={() => setFab((v) => !v)} onPick={pick} />}
 
@@ -273,11 +225,13 @@ export function MealsApp() {
  * difference between "add a dish" and "plan a meal" has to be readable at a
  * glance, and an icon for either is a guess.
  */
-function Fab({ open, onToggle, onPick }: { open: boolean; onToggle: () => void; onPick: (k: AddKind) => void }) {
+function Fab({ open, onToggle, onPick }: { open: boolean; onToggle: () => void; onPick: (k: AddKind | 'shelf') => void }) {
   const reduce = useReduceMotion()
   const options = ADD_OPTIONS
+  // The menu's brick-red button (approved Dec 14), fanning out into what you
+  // can add as small menu cards.
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-end gap-2 px-5 pb-[max(var(--safe-bottom),1rem)]">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 flex flex-col items-end gap-2" style={{ padding: '0 18px calc(var(--safe-bottom) + 22px)' }}>
       <AnimatePresence>
         {open && (
           <>
@@ -287,24 +241,25 @@ function Fab({ open, onToggle, onPick }: { open: boolean; onToggle: () => void; 
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
               onClick={onToggle}
-              style={{ background: 'rgb(58 36 24 / 0.35)' }}
+              style={{ background: 'rgb(59 36 24 / 0.3)' }}
             />
             {options.map((o, i) => (
               <motion.button
                 key={o.key}
-                initial={{ opacity: 0, y: 16, scale: 0.7 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 12, scale: 0.7 }}
-                transition={{ ...POP, delay: reduce ? 0 : (options.length - 1 - i) * 0.05 }}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 8 }}
+                transition={{ duration: 0.16, delay: reduce ? 0 : (options.length - 1 - i) * 0.03 }}
                 onClick={() => {
                   fire('snap')
                   onPick(o.key)
                 }}
-                className="m-card m-press pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 text-[14px] font-extrabold"
-                style={{ background: o.tone, borderRadius: 999 }}
+                className="mm-outline pointer-events-auto flex items-center gap-2"
+                style={{ height: 44, fontSize: 12 }}
               >
-                <span className="text-[18px]">{o.emoji}</span>
+                <span className="text-[16px]" style={{ letterSpacing: 0 }}>{o.emoji}</span>
                 {o.label}
               </motion.button>
             ))}
@@ -312,21 +267,31 @@ function Fab({ open, onToggle, onPick }: { open: boolean; onToggle: () => void; 
         )}
       </AnimatePresence>
 
-      <motion.button
-        whileTap={{ scale: 0.9 }}
-        animate={{ rotate: open ? 45 : 0 }}
-        transition={POP}
+      <button
+        type="button"
         onClick={() => {
           fire(open ? 'toggleOff' : 'toggleOn')
           onToggle()
         }}
-        aria-label={open ? 'Close' : 'Add something'}
+        aria-label={open ? 'Close' : 'Add a dish or meal'}
         aria-expanded={open}
-        className={`pointer-events-auto grid h-[60px] w-[60px] place-items-center rounded-full ${open || reduce ? '' : 'm-bob'}`}
-        style={{ background: 'var(--m-tomato)', border: '3px solid var(--m-line)', boxShadow: 'var(--m-shadow)', color: '#fff' }}
+        className="pointer-events-auto grid place-items-center"
+        style={{
+          width: 62,
+          height: 62,
+          borderRadius: 31,
+          border: 0,
+          background: 'var(--mm-red)',
+          color: 'var(--mm-paper)',
+          boxShadow: '0 4px 12px rgba(59,36,24,0.3)',
+          transform: open ? 'rotate(45deg)' : 'none',
+          transition: 'transform 160ms ease',
+        }}
       >
-        <Icon name="plus" size={28} strokeWidth={3} />
-      </motion.button>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden>
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </button>
     </div>
   )
 }

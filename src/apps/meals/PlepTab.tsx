@@ -4,17 +4,16 @@ import { toast } from 'sonner'
 import { Icon } from '@/components/primitives/Icon'
 import { Sheet } from '@/components/primitives/Sheet'
 import { dataActions, useData } from '@/store/useData'
-import { useProfile } from '@/store/useProfile'
 import { fire } from '@/lib/haptics'
 import { isConfigured } from '@/lib/env'
 import { calendarPath, feedUrl, googleSubscribeUrl, newCalendarToken, webcalUrl } from '@/lib/calendar'
 import { shareText } from '@/lib/share'
 import { openExternal } from '@/apps/things/routing/deeplink'
 import { DISH_KINDS, type Dish, type HouseholdSettings, type Meal, type MealTemplate } from '@/data/types'
-import { addMeal } from './actions'
 import { MissingSheet } from './MissingSheet'
-import { copyMealForDate, googleMealEventUrl, mealFromDishes, mealsInRange, planWeeks, quickMeal, repeatable, type PlanDay } from './plan'
+import { googleMealEventUrl, mealsInRange, planWeeks, repeatable, type PlanDay } from './plan'
 import { useMealsUI } from './store'
+import { useDayPlanner } from './dayPlanner'
 import { BigButton, Chip, Field, Heading, KIND_META, MCard, POP, Stepper, TextInput, occasionEmoji } from './ui'
 
 /**
@@ -35,45 +34,15 @@ import { BigButton, Chip, Field, Heading, KIND_META, MCard, POP, Stepper, TextIn
 export function PlepTab() {
   const meals = useData((s) => s.meals)
   const dishes = useData((s) => s.dishes)
-  const templates = useData((s) => s.meal_templates)
   const household = useData((s) => s.household_settings)[0]
-  const profileId = useProfile((s) => s.profileId)
   const openSheet = useMealsUI((s) => s.openSheet)
-  const celebrate = useMealsUI((s) => s.celebrate)
+  const { setPlanning, sheet: dayPlanSheet } = useDayPlanner()
 
-  const [planning, setPlanning] = useState<PlanDay | null>(null)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [shopOpen, setShopOpen] = useState(false)
 
   const weeks = useMemo(() => planWeeks(meals, new Date()), [meals])
   const onBoard = useMemo(() => mealsInRange(meals, new Date()), [meals])
-
-  function repeat(source: Meal) {
-    const day = planning
-    if (!day) return
-    setPlanning(null)
-    const row = addMeal(copyMealForDate(source, day.date), profileId)
-    if (!row) return
-    celebrate()
-    toast.success(`${row.emoji} ${row.name} — ${day.label === 'Today' ? 'today' : day.label === 'Tomorrow' ? 'tomorrow' : day.short}`)
-  }
-
-  function quick(name: string) {
-    const day = planning
-    if (!day || !name.trim()) return
-    setPlanning(null)
-    if (addMeal(quickMeal(name, day.date, 2), profileId)) fire('success')
-  }
-
-  function fromDishes(picked: Dish[], people: number) {
-    const day = planning
-    if (!day || picked.length === 0) return
-    setPlanning(null)
-    const row = addMeal(mealFromDishes(picked, day.date, people), profileId)
-    if (!row) return
-    celebrate()
-    toast.success(`${row.emoji} ${row.name} — ${day.label === 'Today' ? 'today' : day.label === 'Tomorrow' ? 'tomorrow' : day.short}`)
-  }
 
   return (
     <div className="flex flex-col gap-3 pb-2">
@@ -125,20 +94,7 @@ export function PlepTab() {
         </div>
       ))}
 
-      <DayPlanSheet
-        day={planning}
-        templates={templates}
-        meals={meals}
-        onClose={() => setPlanning(null)}
-        onTemplate={(t) => {
-          const day = planning
-          setPlanning(null)
-          if (day) openSheet({ kind: 'meal', meal: null, template: t, date: day.date })
-        }}
-        onRepeat={repeat}
-        onQuick={quick}
-        onDishes={fromDishes}
-      />
+      {dayPlanSheet}
       <CalendarSheet open={calendarOpen} onClose={() => setCalendarOpen(false)} household={household} />
       <MissingSheet open={shopOpen} meals={onBoard} onClose={() => setShopOpen(false)} />
     </div>
@@ -235,7 +191,7 @@ function DayCard({
 }
 
 /** Four ways to fill a day, quickest last. */
-function DayPlanSheet({
+export function DayPlanSheet({
   day,
   templates,
   meals,
@@ -476,7 +432,7 @@ function DishPickSheet({
  * that one event this minute. The feed is the household's — the same URL
  * Things publishes chores on — so turning it on here turns it on there.
  */
-function CalendarSheet({ open, onClose, household }: { open: boolean; onClose: () => void; household: HouseholdSettings | undefined }) {
+export function CalendarSheet({ open, onClose, household }: { open: boolean; onClose: () => void; household: HouseholdSettings | undefined }) {
   const [copied, setCopied] = useState(false)
   const token = household?.calendar_token ?? null
   const url = feedUrl(token)
