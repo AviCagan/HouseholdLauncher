@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { calculate, cycleAt, hebcalZmanim, statusAt, zonedTime, CHABAD, type MkEvent, type Place } from './engine'
-import { legend, nightName, onahWhen, slotState, stripNumber, todaysSlots, weekStrip } from './todayView'
+import { hasExpected, legend, nightName, onahWhen, slotState, stripNumber, todaysSlots, weekStrip } from './todayView'
 
 // The same made-up cycle the engine's own tests use, in a sample city.
 const CITY: Place = { name: 'Example city', lat: 40.7128, lng: -74.006, tz: 'America/New_York' }
@@ -44,6 +44,49 @@ describe('weekStrip', () => {
     expect(strip[3].day.kind).toBe('counting')
     expect(strip[4].night.kind).toBe('mikvah')
     expect(legend(strip)).toEqual(expect.arrayContaining(['counting', 'mikvah']))
+  })
+})
+
+describe('after mikvah night: expected days', () => {
+  const strip = weekStrip(result, now, z, s)
+
+  it('draws the days after the night of immersion as tehorah, marked expected, until it is logged', () => {
+    expect(strip[4].night).toMatchObject({ kind: 'mikvah' })
+    expect(strip[4].night.expected).toBeUndefined()
+    expect(strip[4].day).toMatchObject({ kind: 'tehorah', expected: true })
+    expect(strip[5].night).toMatchObject({ kind: 'tehorah', expected: true })
+    expect(strip[6].day).toMatchObject({ kind: 'tehorah', expected: true })
+    expect(hasExpected(strip)).toBe(true)
+  })
+
+  it('leaves the engine’s answer alone: those days are still niddah until the immersion is logged', () => {
+    // Midday on the sixth date of the strip (an expected day).
+    expect(statusAt(result, at('2026-12-05', 12, 0), z, s).kind).toBe('after_seven')
+  })
+
+  it('keeps expected days out of the solid legend entries', () => {
+    expect(legend(strip)).not.toContain('tehorah')
+    expect(legend(strip)).not.toContain('after_seven')
+  })
+
+  it('turns them solid once the immersion is logged', () => {
+    const cyc = cycleAt(result, now)!
+    const immersed = calculate({ events: [...events, ev('immersion', cyc.mikvah!.at + 60 * 60_000)], settings: s, zmanim: z, now })
+    const after = weekStrip(immersed, now, z, s)
+    expect(after[4].day).toMatchObject({ kind: 'tehorah' })
+    expect(after[4].day.expected).toBeUndefined()
+    expect(after[5].night.expected).toBeUndefined()
+    expect(after[6].day.kind).toBe('tehorah')
+    expect(hasExpected(after)).toBe(false)
+    expect(legend(after)).toContain('tehorah')
+  })
+
+  it('projects nothing while mikvah night is withheld', () => {
+    // No bedikot logged at all: the engine holds mikvah night back for her rav.
+    const bare = events.filter((e) => e.kind !== 'bedikah')
+    const held = calculate({ events: bare, settings: s, zmanim: z, now })
+    expect(cycleAt(held, now)?.mikvah?.withheld).toBeTruthy()
+    expect(hasExpected(weekStrip(held, now, z, s))).toBe(false)
   })
 })
 

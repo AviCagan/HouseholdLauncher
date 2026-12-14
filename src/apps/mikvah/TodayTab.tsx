@@ -5,7 +5,7 @@ import { openSheet, useMkUI, why } from './store'
 import { S } from './strings'
 import { AskBadge, Btn, Card } from './ui'
 import { useHer } from './useMikvah'
-import { legend, nightName, onahWhen, slotState, stripNumber, todaysSlots, weekStrip, type StripHalf } from './todayView'
+import { hasExpected, legend, nightName, onahWhen, slotState, stripNumber, todaysSlots, weekStrip, type StripHalf } from './todayView'
 
 /**
  * Today (approved Dec 14 design, Calendar-Today): the week as a strip of
@@ -36,10 +36,22 @@ const LEGEND_LABEL: Record<string, string> = {
   none: 'Nothing logged',
 }
 
+/*
+  An expected half (after mikvah night, before an immersion is logged) is the
+  tehorah colour, faded and hatched: a forecast, never mistaken for her status.
+*/
+const EXPECTED_FILL =
+  'repeating-linear-gradient(135deg, color-mix(in oklab, var(--mk-tehorah) 48%, transparent) 0 3px, color-mix(in oklab, var(--mk-tehorah) 16%, transparent) 3px 7px)'
+const EXPECTED_NOTE =
+  'The faded days after mikvah night are what the calendar expects if you immerse that night. They are not your status yet: until the immersion is logged you are still niddah and the harchakot apply. Log it, and they turn solid.'
+
+const halfLabel = (h: StripHalf) => (h.expected ? 'tehorah, expected after mikvah night' : (LEGEND_LABEL[h.kind] ?? h.kind))
+
 export function TodayTab() {
   const c = useHer()
   const { result, zmanim: z, stored: s, now } = c
   const strip = useMemo(() => (result && z ? weekStrip(result, now, z, s) : []), [result, z, s, now])
+  const expected = hasExpected(strip)
 
   if (!z || !result) {
     return (
@@ -75,7 +87,7 @@ export function TodayTab() {
         <div className="mk-card" style={{ padding: 12, borderRadius: 16 }}>
           <div
             role="img"
-            aria-label={`This week: ${strip.map((d) => `${d.weekday} night ${LEGEND_LABEL[d.night.kind] ?? d.night.kind}, day ${LEGEND_LABEL[d.day.kind] ?? d.day.kind}`).join('; ')}`}
+            aria-label={`This week: ${strip.map((d) => `${d.weekday} night ${halfLabel(d.night)}, day ${halfLabel(d.day)}`).join('; ')}`}
             className="grid text-center"
             style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}
           >
@@ -107,6 +119,12 @@ export function TodayTab() {
                 {LEGEND_LABEL[k]}
               </span>
             ))}
+            {expected && (
+              <span className="flex items-center" style={{ gap: 5 }}>
+                <span aria-hidden style={{ width: 9, height: 9, borderRadius: 5, background: EXPECTED_FILL, boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--mk-tehorah) 60%, transparent)' }} />
+                Tehorah · expected
+              </span>
+            )}
             {strip.some((d) => d.night.onah || d.day.onah) && (
               <span className="flex items-center" style={{ gap: 5 }}>
                 <span aria-hidden style={{ width: 9, height: 3, borderRadius: 2, background: 'var(--mk-onah)' }} />
@@ -115,6 +133,14 @@ export function TodayTab() {
             )}
             <span style={{ color: 'var(--text-faint)' }}>Top half is the night</span>
           </div>
+          {expected && (
+            <div className="flex items-center" style={{ marginTop: 6, gap: 8, borderTop: '1px solid var(--border)' }}>
+              <span className="flex-1" style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--text-dim)', lineHeight: 1.35, paddingTop: 6 }}>
+                Faded days are expected, not logged. They turn solid when you log the immersion.
+              </span>
+              <WhyLink ruleId="M1" note={EXPECTED_NOTE} />
+            </div>
+          )}
         </div>
       )}
 
@@ -307,14 +333,14 @@ function WhyLink({ ruleId, note }: { ruleId: string; note?: string }) {
   )
 }
 
-/** One half of a day in the strip: its status colour, and a line along it for an onat perishah. */
+/** One half of a day in the strip: its status colour (faded when only expected), and a line along it for an onat perishah. */
 function Half({ h, divider = false }: { h: StripHalf; divider?: boolean }) {
   return (
     <div
       className="relative"
       style={{
         height: '50%',
-        background: TONE_VAR[h.kind] ?? 'var(--surface-3)',
+        background: h.expected ? EXPECTED_FILL : (TONE_VAR[h.kind] ?? 'var(--surface-3)'),
         borderTop: divider ? '1px solid var(--bg)' : undefined,
         boxSizing: 'border-box',
       }}

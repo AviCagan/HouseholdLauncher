@@ -3,7 +3,9 @@ import { civilOf, cycleAt, onahSpan, place, statusAt, type Cycle, type Result, t
 /**
  * What the Today screen draws (approved Dec 14 design, Calendar-Today), from
  * the engine's own answers — nothing is worked out here that the engine
- * doesn't already say. Pure, given the calculation and the time.
+ * doesn't already say, with one marked exception: after mikvah night, before
+ * an immersion is logged, the strip draws the days as expected tehorah
+ * (`expected`). Pure, given the calculation and the time.
  */
 
 export interface StripHalf {
@@ -12,6 +14,12 @@ export interface StripHalf {
   day?: number
   /** An onat perishah covers this half. */
   onah: boolean
+  /**
+   * Not the engine's status: what this half becomes once she immerses on
+   * mikvah night. Drawn faded, and solid only when the engine says so —
+   * which it does as soon as the immersion is logged.
+   */
+  expected?: boolean
 }
 
 export interface StripDay {
@@ -37,11 +45,25 @@ function half(result: Result, abs: number, which: 'night' | 'day', z: Zmanim, s:
     seventh day as the night itself, so a half that falls before the night
     of immersion is drawn as what it is: counting, day 7.
   */
-  if (st.kind === 'mikvah') {
-    const c = cycleAt(result, mid)
-    if (c?.hefsek && c.mikvah && abs < c.mikvah.abs) return { kind: 'counting', day: abs - c.hefsek.abs, onah: st.vestot.length > 0 }
+  const onah = st.vestot.length > 0
+  const c = cycleAt(result, mid)
+  if (st.kind === 'mikvah' && c?.hefsek && c.mikvah && abs < c.mikvah.abs) return { kind: 'counting', day: abs - c.hefsek.abs, onah }
+  /*
+    After the night of immersion, the engine keeps saying what is true until
+    the immersion is logged: niddah ("Mikvah night — tonight", then "the
+    seven days are done"). The strip shows what those days become instead,
+    marked as expected, so it reads as a forecast and never as her status.
+    A withheld mikvah night (waiting on her rav) projects nothing.
+  */
+  if (c && c.immersion === null && c.hefsek && c.mikvah && !c.mikvah.withheld) {
+    if (abs > c.mikvah.abs || (abs === c.mikvah.abs && which === 'day')) return { kind: 'tehorah', onah, expected: true }
   }
-  return { kind: st.kind, day: st.day, onah: st.vestot.length > 0 }
+  return { kind: st.kind, day: st.day, onah }
+}
+
+/** Whether any half of the strip is a projection rather than the engine's status. */
+export function hasExpected(strip: StripDay[]): boolean {
+  return strip.some((d) => d.night.expected || d.day.expected)
 }
 
 /** Seven Hebrew dates from today: each one's night (on top) and day, as the engine has them. */
@@ -68,13 +90,12 @@ export function stripNumber(d: StripDay): number | null {
   return n
 }
 
-/** Which statuses the strip shows this week, for the legend under it. */
+/** Which statuses the strip shows this week, for the legend under it. Expected halves have their own entry. */
 export function legend(strip: StripDay[]): StatusKind[] {
   const order: StatusKind[] = ['waiting', 'counting', 'after_seven', 'mikvah', 'tehorah', 'none']
   const seen = new Set<StatusKind>()
   for (const d of strip) {
-    seen.add(d.night.kind)
-    seen.add(d.day.kind)
+    for (const h of [d.night, d.day]) if (!h.expected) seen.add(h.kind)
   }
   return order.filter((k) => seen.has(k) && !(k === 'after_seven' && seen.has('counting')))
 }
