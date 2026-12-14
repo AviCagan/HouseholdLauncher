@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client'
 // `components` as the lowest layer, and Tailwind's preflight in `base` then
 // stripped the borders off every input in Meals.
 import './styles/index.css'
+import './styles/fonts.css'
 import App from './App.tsx'
 import { setupServiceWorker } from './lib/serviceWorker'
 import { installSafeArea } from './lib/safeArea'

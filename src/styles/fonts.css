@@ -1,0 +1,81 @@
+/*
+  The typefaces the approved screens use (Dec 14 mockups), latin files only.
+
+  None of them blocks the first paint: font-display: swap draws in the
+  fallback and swaps when the file lands, and a browser fetches a face only
+  when something on screen uses it — so the home screen pulls the handful its
+  tiles print in, and Fraunces, say, arrives only with Meals or its tile. The
+  tiles have fixed sizes, so the swap never moves anything.
+
+  Only the latin files are referenced, on purpose: the packages' own CSS
+  lists every script's file, and the service worker precaches every font file
+  in the build.
+*/
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-italic.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'Courier Prime';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('../../node_modules/@fontsource/courier-prime/files/courier-prime-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'EB Garamond';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('../../node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'EB Garamond';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 500;
+  src: url('../../node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-500-italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'EB Garamond';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('../../node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-700-normal.woff2') format('woff2');
+}
+/* Already shipped for Med School and Watched; declared here too so their
+   home tiles can print in them before either app has been opened. Same files,
+   so a phone downloads each once. */
+@font-face {
+  font-family: 'Oxanium';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('../../node_modules/@fontsource/oxanium/files/oxanium-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'VT323';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('../../node_modules/@fontsource/vt323/files/vt323-latin-400-normal.woff2') format('woff2');
+}
+
+.font-inter { font-family: Inter, system-ui, sans-serif; }

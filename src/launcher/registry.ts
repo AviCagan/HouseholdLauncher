@@ -89,6 +89,12 @@ export interface NanoAccess {
   private?: boolean
 }
 
+/*
+  The order here is the home screen's default order (a member's own order in
+  app_prefs wins): the approved Dec 14 home — Things across the top, then
+  Meals, Owe & Owed, Watched, Inventory, the Encyclopedia, Med School and the
+  calendar.
+*/
 export const APPS: AppDef[] = [
   {
     id: 'things',
@@ -101,15 +107,6 @@ export const APPS: AppDef[] = [
     nano: { tables: ['todos', 'chores', 'shopping_items', 'stores', 'wishlist_items', 'things_stock'], friends: 'own', buttonBottom: 150 },
   },
   {
-    id: 'owe',
-    name: 'Owe & Owed',
-    blurb: "Who owes you, and who you owe",
-    icon: 'wallet',
-    color: '#3fa96b',
-    platforms: ['android', 'web'],
-    nano: { tables: ['debts'], friends: 'own-read', buttonBottom: 96 },
-  },
-  {
     id: 'meals',
     name: 'Meals',
     blurb: 'Dishes, dinners, and what they cost',
@@ -120,16 +117,13 @@ export const APPS: AppDef[] = [
     nano: { tables: ['dishes', 'meals', 'meal_templates'], friends: 'own', buttonBottom: 150 },
   },
   {
-    id: 'encyclopedia',
-    name: 'A&J Encyclopedia',
-    blurb: 'The words only the two of you use',
-    icon: 'book',
-    color: '#7c2f3a',
+    id: 'owe',
+    name: 'Owe & Owed',
+    blurb: "Who owes you, and who you owe",
+    icon: 'wallet',
+    color: '#3fa96b',
     platforms: ['android', 'web'],
-    // Not for everyone by default: a private vocabulary is exactly the kind
-    // of personal history the comment on `defaultForEveryone` is about.
-
-    nano: { tables: ['lexicon_entries'], friends: 'never', buttonBottom: 96 },
+    nano: { tables: ['debts'], friends: 'own-read', buttonBottom: 96 },
   },
   {
     id: 'watched',
@@ -157,6 +151,18 @@ export const APPS: AppDef[] = [
     // is the owners' to share.
 
     nano: { tables: ['inventory_items'], friends: 'own', buttonBottom: 96 },
+  },
+  {
+    id: 'encyclopedia',
+    name: 'A&J Encyclopedia',
+    blurb: 'The words only the two of you use',
+    icon: 'book',
+    color: '#7c2f3a',
+    platforms: ['android', 'web'],
+    // Not for everyone by default: a private vocabulary is exactly the kind
+    // of personal history the comment on `defaultForEveryone` is about.
+
+    nano: { tables: ['lexicon_entries'], friends: 'never', buttonBottom: 96 },
   },
   {
     id: 'medschool',
