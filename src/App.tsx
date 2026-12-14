@@ -145,6 +145,10 @@ export default function App() {
   async function start() {
     setBoot('loading')
     setBootError(null)
+    // Start fetching the backend's client now, alongside reading this phone's
+    // saved state: every configured start needs it, and waiting until it is
+    // asked for put its download in line behind everything else.
+    if (isConfigured()) liveAdapter().catch(() => {})
     try {
       await useProfile.getState().hydrate()
 
