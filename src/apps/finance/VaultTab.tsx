@@ -46,7 +46,7 @@ export function VaultTab({ data }: { data: FinanceData }) {
 
       {status === 'offline' && (
         <Notice title="Can't reach the household">
-          Finance doesn't keep a copy on this phone, so the balances show once the connection is back.
+          This phone has no copy of Finance yet, so the balances show once the connection is back.
         </Notice>
       )}
       {status === 'missing' && (

@@ -34,6 +34,22 @@ describe("Nano's change list", () => {
     expect(describeChange({ op: 'update', table_name: 'ms_tasks', before: {}, after: {} })).toBe('Changed Med School record')
   })
 
+  it('names a Finance entry by kind only: its entries carry ids, not contents', () => {
+    const at = '2026-12-14T12:00:00Z'
+    expect(describeChange({ op: 'insert', table_name: 'fin_transactions', before: null, after: { id: 't1', updated_at: at } })).toBe(
+      'Added Finance transaction',
+    )
+    expect(describeChange({ op: 'update', table_name: 'fin_accounts', before: { id: 'a1', updated_at: at }, after: { id: 'a1', updated_at: at } })).toBe(
+      'Changed Finance account',
+    )
+    expect(
+      describeChange({ op: 'update', table_name: 'fin_transactions', before: { id: 't1', category: null }, after: { id: 't1', category: 'Dining' } }),
+    ).toBe("Set a Finance transaction's category to “Dining”")
+    expect(describeChange({ op: 'update', table_name: 'fin_transactions', before: { id: 't1', category: 'Dining' }, after: { id: 't1', category: null } })).toBe(
+      "Cleared a Finance transaction's category",
+    )
+  })
+
   it('says when, roughly', () => {
     expect(relativeTime(iso(10_000), now)).toBe('just now')
     expect(relativeTime(iso(5 * 60_000), now)).toBe('5 minutes ago')

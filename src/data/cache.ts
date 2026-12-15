@@ -11,8 +11,8 @@ import { TABLES } from './adapter'
  * behind it, replacing the copy as soon as it lands (and realtime keeps it
  * current from there, exactly as before).
  *
- * The Calendar's tables (mk_*) are in it, so the Calendar opens at once too,
- * under these rules:
+ * The Calendar's tables (mk_*) and Finance's (fin_*) are in it, so both open
+ * at once too, under these rules:
  *   - it lives only in this app's own IndexedDB on this device, and is never
  *     sent anywhere or logged (nothing here prints a row, writes a table or
  *     makes a request);
@@ -22,19 +22,21 @@ import { TABLES } from './adapter'
  *   - it is deleted on sign-out, when the phone's member changes, and when
  *     the session is gone at start-up (see launcher/live.ts and useProfile).
  *
- * Med School's tables (ms_*) are never written here: left exactly as they
- * were this round. Med School waits for the live load, as before.
+ * Finance's rows went in on Avi's decision of Dec 14 ("so it opens
+ * instantly"), under exactly these rules and nothing looser.
  *
- * Finance's tables (fin_*) are never written here either: balances and
- * transactions stay off the phone's storage, and Finance loads them live on
- * every cold start (it says so while it waits). Saving them too would be a
- * one-line change here, and a decision for Avi.
+ * Requests to Nano (nano_asks) hold whatever was asked, from Finance too, so
+ * the copy keeps only the owner's own: the database already sends each member
+ * only theirs, and this holds even if that ever changed.
+ *
+ * Med School's tables (ms_*) are never written here: left exactly as they
+ * were. Med School waits for the live load, as before.
  */
 
 const KEY = 'launcher:cache:v1'
 
-/** Tables kept out of the saved copy: Med School's and Finance's. */
-const NEVER_SAVED = ['ms_', 'fin_']
+/** Tables kept out of the saved copy: Med School's. */
+const NEVER_SAVED = ['ms_']
 
 export const isCacheable = (table: TableName): boolean => !NEVER_SAVED.some((prefix) => table.startsWith(prefix))
 
@@ -71,6 +73,8 @@ export function snapshotOf(
     const rows = state[t]
     if (rows) (tables as Record<string, unknown>)[t] = rows
   }
+  // Only the owner's own requests to Nano, whatever the store holds.
+  if (tables.nano_asks) tables.nano_asks = tables.nano_asks.filter((a) => a.asked_by === owner.profileId)
   const { profileId, account, household } = owner
   return { v: 2, profileId, account, household, savedAt: now, tables, nano: state.nano ?? null, tileLooks }
 }
@@ -149,6 +153,7 @@ export function deferredAdapter(real: Promise<DataAdapter>): DataAdapter {
   return {
     kind: 'supabase',
     list: (table) => via((a) => a.list(table)),
+    listOlder: (table, before, limit) => via((a) => (a.listOlder ? a.listOlder(table, before, limit) : Promise.resolve([]))),
     insert: (table, row) => via((a) => a.insert(table, row)),
     update: (table, id, patch) => via((a) => a.update(table, id, patch)),
     remove: (table, id) => via((a) => a.remove(table, id)),

@@ -4,6 +4,8 @@ import { newId, nowIso, rowKey, type TableMap } from '@/data/adapter'
 import { fire } from '@/lib/haptics'
 import type { FinAlertSeen } from '@/data/types'
 import { isCategory } from './model'
+import { logFailure } from './log'
+import { useFinOlder } from './older'
 
 /**
  * Finance's writes. There are only four kinds, because the app shows money
@@ -22,7 +24,7 @@ type Patchable = 'fin_transactions' | 'fin_accounts' | 'fin_settings'
 async function patch<T extends Patchable>(table: T, id: string, change: Partial<TableMap[T]>, fail: string): Promise<boolean> {
   const rows = useData.getState()[table] as TableMap[T][]
   const before = rows.find((r) => rowKey(table, r) === id)
-  if (!before) return false
+  if (!before) return table === 'fin_transactions' ? patchOlder(id, change as never, fail) : false
   const put = (row: TableMap[T]) =>
     useData.setState({
       [table]: (useData.getState()[table] as TableMap[T][]).map((r) => (rowKey(table, r) === id ? row : r)),
@@ -35,7 +37,24 @@ async function patch<T extends Patchable>(table: T, id: string, change: Partial<
     put(before)
     fire('error')
     toast.error(fail)
-    console.error(`[${table}]`, err)
+    logFailure(table, err)
+    return false
+  }
+}
+
+/** A transaction from an older page ("Load older"): the same write, kept in that page. */
+async function patchOlder(id: string, change: Partial<TableMap['fin_transactions']>, fail: string): Promise<boolean> {
+  const before = useFinOlder.getState().rows.find((r) => r.id === id)
+  if (!before) return false
+  useFinOlder.getState().replace({ ...before, ...change, updated_at: nowIso() })
+  try {
+    await useData.getState().adapter.update('fin_transactions', id, change)
+    return true
+  } catch (err) {
+    useFinOlder.getState().replace(before)
+    fire('error')
+    toast.error(fail)
+    logFailure('fin_transactions', err)
     return false
   }
 }
@@ -48,7 +67,8 @@ export async function setCategory(id: string, category: string | null, profileId
     return false
   }
   fire('tap')
-  return patch('fin_transactions', id, { category: next, category_by: next ? profileId : null }, "Couldn't change the category")
+  // Clearing it is a choice too: the owner's "none" stays theirs, and Nano leaves it.
+  return patch('fin_transactions', id, { category: next, category_by: profileId }, "Couldn't change the category")
 }
 
 export async function renameAccount(id: string, nickname: string): Promise<boolean> {
@@ -106,6 +126,6 @@ export async function markUnseen(alertId: string, profileId: string | null): Pro
   } catch (err) {
     useData.setState({ fin_alert_seen: [...useData.getState().fin_alert_seen, row] })
     toast.error("Couldn't change that")
-    console.error('[fin_alert_seen]', err)
+    logFailure('fin_alert_seen', err)
   }
 }

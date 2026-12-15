@@ -179,14 +179,15 @@ function PersonRow({
                 Can open
               </p>
 
-              {APPS.map((app) => {
+              {APPS.filter((app) => !app.ownersOnly || role === 'owner').map((app) => {
                 const granted = memberCanUse({ id: person.id, role }, app.id, access)
                 // An owner's access is not a grant to revoke — the server
                 // returns true for them unconditionally, so a switch here
                 // would flip back on the next render and read as a bug. A
                 // personal app is the exception: for it the grant is the
                 // whole question, owner or not.
-                const fixed = role === 'owner' && !app.explicitGrant
+                // An owners-only app (Finance) is never a grant to give.
+                const fixed = (role === 'owner' && !app.explicitGrant) || app.ownersOnly === true
                 return (
                   <div key={app.id} className="flex items-center gap-3 py-1.5">
                     <span style={{ color: app.color }}>
@@ -415,7 +416,7 @@ function AddPersonForm({ onDone }: { onDone: () => void }) {
             >
               Apps they get
             </p>
-            {APPS.map((app) => {
+            {APPS.filter((app) => !app.ownersOnly).map((app) => {
               const on = apps.includes(app.id)
               return (
                 <div key={app.id} className="flex items-center gap-3 py-1.5">

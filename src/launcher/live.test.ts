@@ -28,8 +28,22 @@ const { useProfile } = await import('@/store/useProfile')
 
 const KEY = 'launcher:cache:v1'
 const signIn = (userId: string) => local.set(storedSessionKey(SAMPLE_URL), JSON.stringify({ access_token: 'x', user: { id: userId } }))
+// A copy with the Calendar's rows and Finance's (and a Finance question to Nano): every path below wipes all of it.
 const saveFor = (profileId: string, account: string) =>
-  writeCache(snapshotOf({ mk_events: [{ id: 'e1' }] as never }, { profileId, account, household: householdOf(SAMPLE_URL) }, {}))
+  writeCache(
+    snapshotOf(
+      {
+        mk_events: [{ id: 'e1' }] as never,
+        fin_accounts: [{ id: 'a1', balance_cents: 312088 }] as never,
+        fin_transactions: [{ id: 't1', amount_cents: -4210 }] as never,
+        nano_asks: [{ id: 'q1', asked_by: profileId, app_id: 'finance', body: 'was this the laptop?' }] as never,
+      },
+      { profileId, account, household: householdOf(SAMPLE_URL) },
+      {},
+    ),
+  )
+/** Nothing of Finance's anywhere in the phone's storage. */
+const noFinanceLeft = () => !JSON.stringify([...idb.values()]).includes('fin_') && !JSON.stringify([...idb.values()]).includes('laptop')
 
 beforeEach(() => {
   idb.clear()
@@ -66,17 +80,20 @@ describe('whose copy may be shown', () => {
 })
 
 describe('start-up', () => {
-  it('draws the copy for the member and sign-in it was saved for', async () => {
+  it('draws the copy for the member and sign-in it was saved for, Finance included', async () => {
     signIn('acct-1')
     await saveFor('p1', 'acct-1')
     const snap = await savedCopyAtBoot('p1')
     expect(snap?.tables.mk_events).toEqual([{ id: 'e1' }])
+    expect(snap?.tables.fin_accounts).toEqual([{ id: 'a1', balance_cents: 312088 }])
+    expect(snap?.tables.nano_asks).toHaveLength(1)
   })
 
   it('wipes the copy when the phone has no session (signed out by any route)', async () => {
     await saveFor('p1', 'acct-1')
     expect(await savedCopyAtBoot('p1')).toBeNull()
     expect(idb.has(KEY)).toBe(false)
+    expect(noFinanceLeft()).toBe(true)
   })
 
   it('never loads another member’s copy for a different signed-in profile — and wipes it', async () => {
@@ -84,6 +101,7 @@ describe('start-up', () => {
     await saveFor('p1', 'acct-1')
     expect(await savedCopyAtBoot('p2')).toBeNull()
     expect(idb.has(KEY)).toBe(false)
+    expect(noFinanceLeft()).toBe(true)
   })
 
   it('wipes the copy when a different account signed in under the same member id', async () => {
@@ -91,6 +109,21 @@ describe('start-up', () => {
     await saveFor('p1', 'acct-1')
     expect(await savedCopyAtBoot('p1')).toBeNull()
     expect(idb.has(KEY)).toBe(false)
+    expect(noFinanceLeft()).toBe(true)
+  })
+
+  it('wipes the copy when the household changed (another backend), Finance and all', async () => {
+    signIn('acct-1')
+    await writeCache(
+      snapshotOf(
+        { fin_accounts: [{ id: 'a1', balance_cents: 312088 }] as never },
+        { profileId: 'p1', account: 'acct-1', household: 'https://another-household.example' },
+        {},
+      ),
+    )
+    expect(await savedCopyAtBoot('p1')).toBeNull()
+    expect(idb.has(KEY)).toBe(false)
+    expect(noFinanceLeft()).toBe(true)
   })
 })
 
@@ -105,6 +138,7 @@ describe('the phone’s member changes', () => {
     await saveFor('p1', 'acct-1')
     await useProfile.getState().selectProfile('p2')
     expect(idb.has(KEY)).toBe(false)
+    expect(noFinanceLeft()).toBe(true)
   })
 
   it('wipes the copy on sign-out (the member is cleared)', async () => {
@@ -112,5 +146,6 @@ describe('the phone’s member changes', () => {
     await useProfile.getState().clearProfile()
     expect(idb.has(KEY)).toBe(false)
     expect(useProfile.getState().profileId).toBeNull()
+    expect(noFinanceLeft()).toBe(true)
   })
 })

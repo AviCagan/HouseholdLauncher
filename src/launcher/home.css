@@ -55,10 +55,11 @@
 }
 
 /*
-  Finance's tile, in the app's Emerald skyline look: emerald and gold by
-  night, ivory and emerald by day — the same theme rule as the app
-  (apps/finance/finance.css). --fin-paper is what the screen shows for the
-  moment Finance's code is on its way (AppHost).
+  Finance's tile, in the app's Emerald skyline look but locked: emerald and
+  gold by night, ivory and emerald by day (the same theme rule as the app,
+  apps/finance/finance.css), a vault dial, and only the newest alert's kind.
+  --fin-paper is what the screen shows for the moment Finance's code is on
+  its way (AppHost).
 */
 :root { --fin-paper: #0a2019; }
 .tile-finance {
@@ -68,12 +69,7 @@
   --tf-line: #d9b56c;
   --tf-dim: #b9c4b4;
   --tf-alert: #f0c48a;
-  --tf-sky: #d9b56c;
-  --tf-sky-a1: 0.22;
-  --tf-sky-a2: 0;
 }
-.tile-finance .tf-sky-a { stop-color: var(--tf-sky); stop-opacity: var(--tf-sky-a1); }
-.tile-finance .tf-sky-b { stop-color: var(--tf-sky); stop-opacity: var(--tf-sky-a2); }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']):not([data-theme='oled']) { --fin-paper: #f6efdc; }
   :root:not([data-theme='dark']):not([data-theme='oled']) .tile-finance {
@@ -83,9 +79,6 @@
     --tf-line: #b08d3e;
     --tf-dim: #52645a;
     --tf-alert: #a9472a;
-    --tf-sky: #1d5a47;
-    --tf-sky-a1: 0.16;
-    --tf-sky-a2: 0;
   }
 }
 :root[data-theme='light'] { --fin-paper: #f6efdc; }
@@ -96,8 +89,5 @@
   --tf-line: #b08d3e;
   --tf-dim: #52645a;
   --tf-alert: #a9472a;
-  --tf-sky: #1d5a47;
-  --tf-sky-a1: 0.16;
-  --tf-sky-a2: 0;
 }
 :root[data-theme='oled'] { --fin-paper: #000; }

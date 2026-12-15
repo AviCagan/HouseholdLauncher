@@ -22,7 +22,9 @@ export function AlertsTab({ data }: { data: FinanceData }) {
   const { alerts, accounts, txns, seenIds, me, settings, status } = data
   const fresh = alerts.filter((a) => !seenIds.has(a.id))
   const newest = alerts[0]
-  useNanoItem(newest ? { table: 'fin_alerts', id: newest.id, title: alertText(newest, accounts, txns, now).title } : null)
+  // Only which alert, never its amount: what's open goes into Nano's request
+  // when one is asked, and she can look the rest up herself.
+  useNanoItem(newest ? { table: 'fin_alerts', id: newest.id, title: null } : null)
 
   return (
     <div className="fin-alerts" style={{ paddingTop: 14 }}>

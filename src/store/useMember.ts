@@ -73,6 +73,8 @@ export function memberCanUse(
 ): boolean {
   const app = APPS.find((a) => a.id === appId)
   const row = access.find((a) => a.profile_id === member.id && a.app_id === appId)
+  // The owners' alone: no grant row opens it for anyone else.
+  if (app?.ownersOnly) return member.role === undefined || member.role === 'owner'
   if (app?.explicitGrant) return row?.granted === true
   if (member.role === undefined || member.role === 'owner') return true
   if (row) return row.granted

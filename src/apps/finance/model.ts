@@ -6,13 +6,13 @@ import type {
   FinSettings,
   FinTransaction,
 } from '@/data/types'
-import { money } from './tile'
+import { ALERT_KIND } from './tile'
 
 /**
  * Finance, worked out from the rows: totals, the ledger's days and filters,
  * this month against last, and what each alert says. Pure and dated by an
  * injected `now`, so every line can be tested against fixed data, and free
- * of React. The home tile's few sums live in tile.ts (re-exported here), so
+ * of React. The home tile's few lines live in tile.ts (re-exported here), so
  * the first load carries only those.
  *
  * Amounts are integer cents throughout. A transaction is signed (negative is
@@ -54,7 +54,27 @@ export const DEFAULT_SETTINGS: Pick<FinSettings, 'alert_over_cents' | 'low_balan
   low_balance_cents: 10_000,
 }
 
-export { financeTile, money, newestAlerts, seenBy, vaultTotals, type FinanceTile, type VaultTotals } from './tile'
+export { ALERT_KIND, financeTile, newestAlerts, seenBy, type FinanceTile } from './tile'
+
+const MINUS = '−'
+
+/**
+ * "$1,240.00", "−$1,486.10", "+$2,100.00" with `sign`. `whole` drops the
+ * cents ("$8,412") for the places that have no room for them.
+ */
+export function money(cents: number, opts: { sign?: boolean; whole?: boolean } = {}): string {
+  const abs = Math.abs(cents) / 100
+  const body = abs.toLocaleString('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: opts.whole ? 0 : 2,
+    maximumFractionDigits: opts.whole ? 0 : 2,
+  })
+  if (cents < 0) return `${MINUS}${body}`
+  if (opts.sign && cents > 0) return `+${body}`
+  return body
+}
+
 
 // --- money ---------------------------------------------------------------------
 
@@ -83,6 +103,33 @@ export function sortAccounts(accounts: FinAccount[]): FinAccount[] {
       a.institution.localeCompare(b.institution) ||
       a.nickname.localeCompare(b.nickname),
   )
+}
+
+export interface VaultTotals {
+  /** Checking and savings together; null when none has a balance yet. */
+  cash: number | null
+  /** What the cards owe, as a positive number. */
+  owed: number
+  /** Cash less what the cards owe; null without cash. */
+  net: number | null
+  hasCards: boolean
+}
+
+/** The vault's figures, from the accounts on show (hidden ones are left out). */
+export function vaultTotals(accounts: FinAccount[]): VaultTotals {
+  let cash: number | null = null
+  let owed = 0
+  let hasCards = false
+  for (const a of accounts) {
+    if (a.hidden) continue
+    if (a.kind === 'credit_card') {
+      hasCards = true
+      owed += a.balance_cents ?? 0
+    } else if (a.balance_cents != null) {
+      cash = (cash ?? 0) + a.balance_cents
+    }
+  }
+  return { cash, owed, net: cash == null ? null : cash - owed, hasCards }
 }
 
 /** When Nano last saw a balance, across the accounts on show. */
@@ -336,26 +383,26 @@ export function alertText(
     case 'large': {
       const line = alert.threshold_cents != null ? money(alert.threshold_cents, { whole: true }) : 'your'
       return {
-        tag: 'Big charge',
+        tag: ALERT_KIND.large,
         title: `${amount != null ? money(Math.abs(amount)) : 'A charge'}${txn ? ` at ${txn.merchant}` : ''}`,
         sub: `${where} · ${when} · over your ${line} line`,
       }
     }
     case 'unusual':
       return {
-        tag: 'Nano flagged',
+        tag: ALERT_KIND.unusual,
         title: txn ? `${money(Math.abs(txn.amount_cents))} at ${txn.merchant}` : amount != null ? money(Math.abs(amount)) : 'Something unusual',
         sub: `${where} · ${when}${alert.note ? ` · ${alert.note}` : ''}`,
       }
     case 'low_balance':
       return {
-        tag: 'Low balance',
+        tag: ALERT_KIND.low_balance,
         title: `${where} is down to ${amount != null ? money(amount) : 'a little'}`,
         sub: `${acct ? accountTag(acct) : ''}${acct ? ' · ' : ''}${when} · under your ${alert.threshold_cents != null ? money(alert.threshold_cents, { whole: true }) : ''} line`,
       }
     case 'overdrawn':
       return {
-        tag: 'Overdrawn',
+        tag: ALERT_KIND.overdrawn,
         title: `${where} is overdrawn${amount != null ? `: ${money(amount)}` : ''}`,
         sub: `${acct ? `${accountTag(acct)} · ` : ''}${when}`,
       }

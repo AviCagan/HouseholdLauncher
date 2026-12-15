@@ -122,8 +122,8 @@ export const TABLES = [
   'nano_status',
   'nano_settings',
   'things_stock',
-  // Finance (032). Loaded live on every cold start and never written to the
-  // phone's saved copy (data/cache.ts).
+  // Finance (032). In the phone's saved copy under the Calendar's rules
+  // (data/cache.ts).
   'fin_settings',
   'fin_accounts',
   'fin_transactions',
@@ -234,6 +234,15 @@ export interface DataAdapter {
     patch: Partial<TableMap[T]>,
   ): Promise<TableMap[T] | null>
   remove(table: TableName, id: string): Promise<void>
+
+  /**
+   * Older rows of a capped table (LIST_CAPS): those at or before `before` in
+   * its order column, newest first, at most `limit`. For paging past the
+   * first load (Finance's "Load older"). Rows exactly at `before` come back
+   * again, so the caller drops ids it already has. Optional: an adapter that
+   * lists everything anyway (the on-device one) may leave it out.
+   */
+  listOlder?<T extends TableName>(table: T, before: string, limit: number): Promise<TableMap[T][]>
 
   /** Conditional update: only succeeds while `claimed_by` is still null. */
   claim<T extends 'todos' | 'chores' | 'shopping_items'>(

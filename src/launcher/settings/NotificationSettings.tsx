@@ -31,7 +31,8 @@ export function NotificationSettings() {
       {/* First, because every per-app switch below is moot until this is on. */}
       <PushCard />
 
-      {APPS.map((app) => (
+      {/* An app that never notifies (Finance) gets no switches that would do nothing. */}
+      {APPS.filter((app) => !app.silent).map((app) => (
         <AppNotifyCard key={app.id} appId={app.id} />
       ))}
 

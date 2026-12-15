@@ -30,11 +30,10 @@ describe('what the saved copy holds', () => {
     expect(CACHED_TABLES).toContain('mk_shared')
   })
 
-  it('never holds Finance: balances and transactions stay off the phone', () => {
+  it('holds Finance, under the same rules as the Calendar', () => {
     for (const t of ['fin_accounts', 'fin_transactions', 'fin_alerts', 'fin_alert_seen', 'fin_settings'] as const) {
-      expect(isCacheable(t)).toBe(false)
+      expect(isCacheable(t)).toBe(true)
     }
-    expect(CACHED_TABLES.some((t) => t.startsWith('fin_'))).toBe(false)
     const snap = snapshotOf(
       {
         debts: [{ id: 'd1' }] as never,
@@ -48,8 +47,23 @@ describe('what the saved copy holds', () => {
       {},
       1000,
     )
-    expect(Object.keys(snap.tables)).toEqual(['debts'])
-    expect(JSON.stringify(snap)).not.toContain('fin_')
+    expect(Object.keys(snap.tables).sort()).toEqual(['debts', 'fin_accounts', 'fin_alert_seen', 'fin_alerts', 'fin_settings', 'fin_transactions'])
+    expect(snap).toMatchObject({ profileId: PAT.profileId, account: PAT.account, household: PAT.household })
+  })
+
+  it("keeps only the owner's own requests to Nano, Finance questions included", () => {
+    const snap = snapshotOf(
+      {
+        nano_asks: [
+          { id: 'q1', asked_by: 'p1', app_id: 'finance', item_title: null, body: 'was this the laptop?' },
+          { id: 'q2', asked_by: 'p2', app_id: 'finance', item_title: null, body: 'someone else asked' },
+          { id: 'q3', asked_by: 'p1', app_id: 'things', item_title: null, body: 'add milk' },
+        ] as never,
+      },
+      PAT,
+      {},
+    )
+    expect(snap.tables.nano_asks?.map((a) => a.id)).toEqual(['q1', 'q3'])
   })
 
   it('keeps the everyday tables', () => {
@@ -89,12 +103,29 @@ describe('whose copy it is', () => {
 })
 
 describe('wiping the copy', () => {
-  const save = () => writeCache(snapshotOf({ mk_events: [{ id: 'e1' }] as never }, PAT, {}, 5))
+  // The Calendar's rows and Finance's, wiped by every path alike.
+  const save = () =>
+    writeCache(
+      snapshotOf(
+        {
+          mk_events: [{ id: 'e1' }] as never,
+          fin_accounts: [{ id: 'a1', balance_cents: 312088 }] as never,
+          fin_transactions: [{ id: 't1', amount_cents: -4210 }] as never,
+          nano_asks: [{ id: 'q1', asked_by: 'p1', app_id: 'finance', body: 'was this the laptop?' }] as never,
+        },
+        PAT,
+        {},
+        5,
+      ),
+    )
 
-  it('reads back its own copy, Calendar rows and all', async () => {
+  it('reads back its own copy, Calendar and Finance rows and all', async () => {
     await save()
     const back = await readCache(PAT)
     expect(back?.tables.mk_events).toEqual([{ id: 'e1' }])
+    expect(back?.tables.fin_accounts).toEqual([{ id: 'a1', balance_cents: 312088 }])
+    expect(back?.tables.fin_transactions).toHaveLength(1)
+    expect(back?.tables.nano_asks).toHaveLength(1)
   })
 
   it('deletes the copy when another member asks for it — and never returns it', async () => {

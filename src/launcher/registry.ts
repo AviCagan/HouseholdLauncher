@@ -59,6 +59,18 @@ export interface AppDef {
    */
   explicitGrant?: boolean
   /**
+   * The owners' alone, whatever the grants say: never offered as a grant
+   * when adding or editing a person, and refused by the database for anyone
+   * who isn't an owner (Finance: `fin_member()` in 032_finance.sql). Unlike
+   * `explicitGrant`, both owners always have it.
+   */
+  ownersOnly?: boolean
+  /**
+   * Sends no launcher notifications, so Settings › Notifications leaves it
+   * out rather than offering switches that do nothing.
+   */
+  silent?: boolean
+  /**
    * How Nano reaches this app. Required: every app is planned with Nano
    * access from the start, and a test fails for one without it.
    *
@@ -137,8 +149,11 @@ export const APPS: AppDef[] = [
     icon: 'bank',
     color: '#1f8a66',
     platforms: ['android', 'web'],
-    // Not for everyone by default, and never for a friend's request to Nano:
-    // it is the household's money. It shows it and never moves any.
+    // The owners' alone (the database refuses anyone else, grants or not),
+    // never for a friend's request to Nano, and no launcher notifications:
+    // Nano tells Avi herself. It shows money and never moves any.
+    ownersOnly: true,
+    silent: true,
     nano: {
       tables: ['fin_accounts', 'fin_transactions', 'fin_alerts', 'fin_alert_seen', 'fin_settings'],
       friends: 'never',

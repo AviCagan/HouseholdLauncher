@@ -431,43 +431,50 @@ function OweTileView({ tile, onOpen }: TileProps) {
 }
 
 function FinanceTile({ tile, onOpen }: TileProps) {
-  const accounts = useData((s) => s.fin_accounts)
+  // A lock and the newest alert's kind, never an amount or a name: the home
+  // screen is the one anyone glancing at the phone can read. The money stays
+  // inside the app.
   const alerts = useData((s) => s.fin_alerts)
-  const txns = useData((s) => s.fin_transactions)
   const seen = useData((s) => s.fin_alert_seen)
-  // Finance is never in the saved copy, so until the live load lands there is nothing to show yet.
-  const live = useData((s) => s.ready)
   const me = useProfile((s) => s.profileId)
-  const f = useMemo(() => financeTile(accounts, alerts, txns, seen, me), [accounts, alerts, txns, seen, me])
-  const line = f.alert ?? (!live ? 'Opening the vault…' : f.total ? 'No new alerts' : 'Nothing in the vault yet')
+  const f = useMemo(() => financeTile(alerts, seen, me), [alerts, seen, me])
   return (
     <TileButton
       tile={tile}
       onOpen={onOpen}
-      label={`Finance. ${f.total ? `Cash on hand ${f.total}. ` : ''}${f.alert ? `Newest alert: ${f.alert}` : line}`}
+      label={`Finance. ${f.alert ? `Newest alert: ${f.alert}` : 'No new alerts'}`}
       className="tile-finance"
-      style={{ position: 'relative', borderRadius: 0, color: 'var(--tf-ink)', background: 'var(--tf-bg)', border: '1.5px solid var(--tf-line)' }}
+      style={{ borderRadius: 0, color: 'var(--tf-ink)', background: 'var(--tf-bg)', border: '1.5px solid var(--tf-line)' }}
     >
-      <svg aria-hidden width="100%" height="100%" viewBox="0 0 390 240" preserveAspectRatio="xMidYMax slice" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-        <defs>
-          <linearGradient id="fin-sky-tile" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" className="tf-sky-a" />
-            <stop offset="1" className="tf-sky-b" />
-          </linearGradient>
-        </defs>
-        <path fill="url(#fin-sky-tile)" d="M0 240V174h30V240z M30 240V148h22V240z M52 240V164h18V240z M70 240V114h26V240z M74 114L83 88L92 114z M96 240V140h20V240z M116 240V94h30V240z M121 94V82h20V94z M146 240V124h24V240z M170 240V56h50V240z M176 56V42h38V56z M182 42V30h26V42z M187 30V20h16V30z M192 20L195 -10L198 20z M220 240V108h24V240z M244 240V82h30V240z M249 82V70h20V82z M274 240V134h20V240z M294 240V102h28V240z M298 102L308 76L318 102z M322 240V144h22V240z M344 240V120h24V240z M349 120V108h14V120z M368 240V160h22V240z" />
-      </svg>
-      <span className="relative" style={{ font: "400 17px Limelight, Georgia, serif", letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--tf-gold)' }}>{tile.app.name}</span>
-      <span className="relative block min-w-0">
-        <span className="block truncate" style={{ font: "400 22px Limelight, Georgia, serif", lineHeight: 1.2 }}>{f.total ?? '—'}</span>
-        <span className="block truncate" style={{ fontSize: 12, fontWeight: 700, color: f.alert ? 'var(--tf-alert)' : 'var(--tf-dim)' }}>
-          {f.alert && (
-            <span aria-hidden style={{ display: 'inline-block', width: 7, height: 7, margin: '0 6px 1px 1px', background: 'var(--tf-gold)', transform: 'rotate(45deg)' }} />
-          )}
-          {line}
-        </span>
+      <span className="flex items-start justify-between">
+        <span style={{ font: "400 17px Limelight, Georgia, serif", letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--tf-gold)' }}>{tile.app.name}</span>
+        <FinanceLock />
+      </span>
+      <span className="block truncate" style={{ fontSize: 13, fontWeight: 700, color: f.alert ? 'var(--tf-alert)' : 'var(--tf-dim)' }}>
+        {f.alert && (
+          <span aria-hidden style={{ display: 'inline-block', width: 7, height: 7, margin: '0 7px 1px 1px', background: 'var(--tf-gold)', transform: 'rotate(45deg)' }} />
+        )}
+        {f.alert ?? 'No new alerts'}
       </span>
     </TileButton>
+  )
+}
+
+/** The tile's face: a vault dial, gold on emerald. */
+function FinanceLock() {
+  return (
+    <svg aria-hidden width="44" height="44" viewBox="0 0 44 44" fill="none" style={{ flex: 'none', color: 'var(--tf-gold)', marginTop: -2 }}>
+      <circle cx="22" cy="22" r="19.5" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="22" cy="22" r="13" stroke="currentColor" strokeWidth="1" opacity="0.7" />
+      <path
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        d="M22 2.5v3.5M22 38v3.5M2.5 22H6M38 22h3.5M8.2 8.2l2.5 2.5M33.3 33.3l2.5 2.5M8.2 35.8l2.5-2.5M33.3 10.7l2.5-2.5"
+      />
+      <circle cx="22" cy="19.5" r="3" fill="currentColor" />
+      <path d="M20.6 21.5h2.8l1 6.5h-4.8z" fill="currentColor" />
+    </svg>
   )
 }
 

@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNow } from '@/lib/ticker'
 import { useNanoScreen } from '@/launcher/nano/context'
 import { fire } from '@/lib/haptics'
-import { LIST_CAPS } from '@/data/adapter'
 import type { FinAccount, FinTransaction } from '@/data/types'
 import { accountTag, categoriesInUse, categoryOf, filterLedger, groupByDay, money, sums } from './model'
 import { useFinUI } from './store'
+import { useFinOlder } from './older'
 import type { FinanceData } from './useFinance'
 import { Caps, Notice } from './ui'
 
@@ -24,7 +24,8 @@ export function LedgerTab({ data }: { data: FinanceData }) {
   const filter = useFinUI((s) => s.filter)
   const setFilter = useFinUI((s) => s.setFilter)
   const open = useFinUI((s) => s.open)
-  const { accounts, txns, status } = data
+  const { accounts, txns, status, capped } = data
+  const older = useFinOlder()
 
   const shown = useMemo(() => filterLedger(txns, accounts, filter), [txns, accounts, filter])
   const totals = useMemo(() => sums(shown), [shown])
@@ -53,7 +54,6 @@ export function LedgerTab({ data }: { data: FinanceData }) {
   }, [more, limit])
 
   const filtered = filter.query.trim() !== '' || filter.accountId !== null || filter.category !== null
-  const cap = LIST_CAPS.fin_transactions?.limit ?? Infinity
 
   return (
     <div className="fin-ledger" style={{ paddingTop: 12 }}>
@@ -111,7 +111,7 @@ export function LedgerTab({ data }: { data: FinanceData }) {
         </div>
       )}
 
-      {status === 'loading' && <Notice title="Opening the ledger…">It loads fresh each time the app starts: Finance keeps nothing on this phone.</Notice>}
+      {status === 'loading' && <Notice title="Opening the ledger…" />}
       {status === 'offline' && <Notice title="Can't reach the household">The ledger shows once the connection is back.</Notice>}
       {status === 'ready' && txns.length === 0 && <Notice title="No transactions yet">Nano adds each one from the bank alert emails.</Notice>}
 
@@ -152,10 +152,29 @@ export function LedgerTab({ data }: { data: FinanceData }) {
               </section>
             ))}
             {more && <div ref={sentinel} style={{ height: 1 }} aria-hidden />}
-            {!more && txns.length >= cap && (
-              <p className="fin-dim" style={{ padding: '16px 0 0', fontSize: 12, textAlign: 'center' }}>
-                Showing the newest {cap.toLocaleString('en-US')}. Older ones stay in the household's records.
-              </p>
+            {!more && capped && (
+              <div style={{ padding: '18px 0 0', textAlign: 'center' }}>
+                {older.done ? (
+                  <p className="fin-dim" style={{ fontSize: 12 }}>That's every transaction.</p>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="fin-button press"
+                      disabled={older.loading}
+                      onClick={() => {
+                        fire('tap')
+                        void older.loadMore(txns)
+                      }}
+                    >
+                      {older.loading ? 'Loading…' : 'Load older'}
+                    </button>
+                    <p className="fin-dim" style={{ marginTop: 8, fontSize: 12 }}>
+                      {older.failed ? "Couldn't load them. Check the connection and try again." : `${txns.length.toLocaleString('en-US')} loaded so far`}
+                    </p>
+                  </>
+                )}
+              </div>
             )}
           </div>
         </>

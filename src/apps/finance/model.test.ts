@@ -311,12 +311,11 @@ describe('alerts', () => {
   })
 
   describe('the home tile', () => {
-    it('shows cash on hand and the newest alert this member has not seen', () => {
+    it('shows only the kind of the newest alert this member has not seen: no amounts, no names', () => {
       const seen: FinAlertSeen[] = [{ id: 's1', alert_id: 'a3', profile_id: ME, seen_at: iso(16) }]
-      const tile = financeTile([checking, savings, card, bills], alerts, txns, seen, ME)
-      expect(tile.total).toBe(money(312088 + 529148 + 8230, { whole: true }))
-      expect(tile.alert).toBe('$1,240 at ElectroWorld')
-      expect(tile.unseen).toBe(3)
+      const tile = financeTile(alerts, seen, ME)
+      expect(tile).toEqual({ alert: 'Big charge', unseen: 3 })
+      expect(JSON.stringify(tile)).not.toMatch(/\$|\d{2,}|ElectroWorld|Bills/)
     })
 
     it('moves on to the next alert once the newest is seen, by this member only', () => {
@@ -325,12 +324,13 @@ describe('alerts', () => {
         { id: 's2', alert_id: 'a1', profile_id: ME, seen_at: iso(16) },
         { id: 's3', alert_id: 'a2', profile_id: OTHER, seen_at: iso(16) },
       ]
-      expect(financeTile(accounts, alerts, txns, seen, ME).alert).toBe('$89.00 at Night Owl Games')
-      expect(financeTile(accounts, alerts, txns, [], ME).alert).toBe('Bills is low')
+      expect(financeTile(alerts, seen, ME).alert).toBe('Nano flagged')
+      expect(financeTile(alerts, [], ME).alert).toBe('Low balance')
+      expect(financeTile([alerts[3]], [], ME).alert).toBe('Overdrawn')
     })
 
     it('says nothing it does not know', () => {
-      expect(financeTile([], [], [], [], ME)).toEqual({ total: null, alert: null, unseen: 0 })
+      expect(financeTile([], [], ME)).toEqual({ alert: null, unseen: 0 })
     })
   })
 })

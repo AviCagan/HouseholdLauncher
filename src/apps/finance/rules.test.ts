@@ -80,6 +80,22 @@ describe('Finance never moves money', () => {
       expect(useData.getState().fin_transactions[0].category).toBe('Dining')
     })
 
+    it("clearing a category is the owner's choice too", async () => {
+      const t = useData.getState().fin_transactions[0]
+      await actions.setCategory(t.id, null, SAMPLE_ME)
+      expect(calls).toEqual([{ op: 'update', table: 'fin_transactions', payload: { category: null, category_by: SAMPLE_ME } }])
+    })
+
+    it('edits a transaction from an older page in that page', async () => {
+      const { useFinOlder } = await import('./older')
+      const old = { ...useData.getState().fin_transactions[0], id: 'older-1', category: null }
+      useFinOlder.setState({ rows: [old] })
+      expect(await actions.setCategory('older-1', 'Travel', SAMPLE_ME)).toBe(true)
+      expect(useFinOlder.getState().rows[0].category).toBe('Travel')
+      expect(calls).toEqual([{ op: 'update', table: 'fin_transactions', payload: { category: 'Travel', category_by: SAMPLE_ME } }])
+      useFinOlder.setState({ rows: [] })
+    })
+
     it('refuses a category the database would, before sending it', async () => {
       const t = useData.getState().fin_transactions[0]
       expect(await actions.setCategory(t.id, 'Card 4111 1111', SAMPLE_ME)).toBe(false)

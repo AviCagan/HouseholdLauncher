@@ -94,6 +94,7 @@ function whereKey(query: LooseQuery, table: TableName, id: string): LooseQuery {
  */
 interface LooseQuery extends PromiseLike<{ data: unknown; error: unknown }> {
   eq(column: string, value: unknown): LooseQuery
+  lte(column: string, value: unknown): LooseQuery
   is(column: string, value: unknown): LooseQuery
   select(columns?: string): LooseQuery
   single(): LooseQuery
@@ -125,6 +126,18 @@ export function createSupabaseAdapter(sb: SupabaseClient): DataAdapter {
         ? from(table).select('*').order(cap.orderBy, { ascending: false }).limit(cap.limit)
         : from(table).select('*')
       const { data, error } = await query
+      if (error) throw error
+      return (data ?? []) as never
+    },
+
+    async listOlder(table, before, limit) {
+      const cap = LIST_CAPS[table]
+      if (!cap) return []
+      const { data, error } = await from(table)
+        .select('*')
+        .lte(cap.orderBy, before)
+        .order(cap.orderBy, { ascending: false })
+        .limit(limit)
       if (error) throw error
       return (data ?? []) as never
     },

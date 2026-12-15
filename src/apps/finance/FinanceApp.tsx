@@ -38,10 +38,11 @@ const TABS: { id: FinTab; label: string }[] = [
  * category against last month) and Alerts. It shows money and never moves
  * any — there is no pay, transfer or send anywhere in it.
  *
- * Nano writes the rows from the banks' alert emails (docs/finance-contract.md);
- * the rows load live on every cold start and are never kept on the phone
- * (data/cache.ts). The app stays alive once opened, like the others, and its
- * four sections stay alive once visited.
+ * Nano writes the rows from the banks' alert emails (docs/finance-contract.md).
+ * They are in the phone's saved copy under the Calendar's rules (data/cache.ts),
+ * so Finance opens at once and the live rows replace the copy behind it. The
+ * app stays alive once opened, like the others, and its four sections stay
+ * alive once visited.
  */
 export function FinanceApp() {
   const data = useFinance()
@@ -73,7 +74,7 @@ export function FinanceApp() {
     data.status === 'loading'
       ? 'Opening the vault…'
       : data.status === 'offline'
-        ? 'Offline · nothing kept on this phone'
+        ? 'Offline'
         : checked
           ? `${banksLine(data.accounts)} · checked ${ago(checked, now)}`
           : banksLine(data.accounts)

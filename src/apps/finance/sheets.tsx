@@ -60,7 +60,8 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function TransactionBody({ txn, data }: { txn: FinTransaction; data: FinanceData }) {
-  useNanoItem({ table: 'fin_transactions', id: txn.id, title: txn.merchant })
+  // Which transaction, not what it says: Nano looks that up herself.
+  useNanoItem({ table: 'fin_transactions', id: txn.id, title: null })
   const account = data.accounts.find((a) => a.id === txn.account_id)
   const choices = useMemo(() => categoryChoices(data.txns), [data.txns])
   const [custom, setCustom] = useState('')
@@ -128,7 +129,7 @@ function TransactionBody({ txn, data }: { txn: FinTransaction; data: FinanceData
 }
 
 function AccountBody({ account, data }: { account: FinAccount; data: FinanceData }) {
-  useNanoItem({ table: 'fin_accounts', id: account.id, title: account.nickname })
+  useNanoItem({ table: 'fin_accounts', id: account.id, title: null })
   const [name, setName] = useState(account.nickname)
   const setFilter = useFinUI((s) => s.setFilter)
   const setTab = useFinUI((s) => s.setTab)

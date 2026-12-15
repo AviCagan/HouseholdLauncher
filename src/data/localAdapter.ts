@@ -1,6 +1,6 @@
 import { get, set } from 'idb-keyval'
 import type { ChangeHandler, DataAdapter, TableMap, TableName } from './adapter'
-import { TABLES, nowIso, rowKey } from './adapter'
+import { LIST_CAPS, TABLES, nowIso, rowKey } from './adapter'
 import { activityRow, deriveActivity, isActivityTable } from './activity'
 import type { Chore, Weekday } from './types'
 
@@ -72,6 +72,17 @@ export function createLocalAdapter(): DataAdapter {
     async list(table) {
       const db = await load()
       return [...db[table]] as never
+    },
+
+    async listOlder(table, before, limit) {
+      const cap = LIST_CAPS[table]
+      if (!cap) return []
+      const db = await load()
+      const key = (r: unknown) => String((r as Record<string, unknown>)[cap.orderBy] ?? '')
+      return (db[table] as unknown[])
+        .filter((r) => key(r) <= before)
+        .sort((a, b) => key(b).localeCompare(key(a)))
+        .slice(0, limit) as never
     },
 
     async insert(table, row) {

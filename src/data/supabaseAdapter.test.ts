@@ -130,7 +130,7 @@ describe('supabase adapter: lists', () => {
         const entry = { table, calls: [] as string[] }
         asked.push(entry)
         const q: Record<string, unknown> = {}
-        for (const m of ['select', 'order', 'limit', 'eq']) {
+        for (const m of ['select', 'order', 'limit', 'eq', 'lte']) {
           q[m] = (...args: unknown[]) => {
             entry.calls.push(`${m}(${args.map((a) => JSON.stringify(a)).join(',')})`)
             return q
@@ -155,5 +155,14 @@ describe('supabase adapter: lists', () => {
     expect(asked[2].calls).toEqual(['select("*")', 'order("created_at",{"ascending":false})', 'limit(200)'])
     // Everything else comes whole.
     expect(asked[3].calls).toEqual(['select("*")'])
+  })
+
+  it('pages a capped table backwards for "Load older", and nothing else', async () => {
+    const { sb, asked } = recordingClient()
+    const adapter = createSupabaseAdapter(sb)
+    await adapter.listOlder!('fin_transactions', '2026-01-05T12:00:00.000Z', 500)
+    expect(asked[0].calls).toEqual(['select("*")', 'lte("posted_at","2026-01-05T12:00:00.000Z")', 'order("posted_at",{"ascending":false})', 'limit(500)'])
+    expect(await adapter.listOlder!('fin_accounts', 'x', 10)).toEqual([])
+    expect(asked).toHaveLength(1)
   })
 })

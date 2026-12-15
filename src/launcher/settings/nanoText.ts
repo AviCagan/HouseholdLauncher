@@ -36,6 +36,13 @@ const NOUNS: Record<string, string> = {
   watch_views: 'episode',
   watch_settings: 'Watched setting',
   inventory_items: 'inventory item',
+  // Finance's entries carry ids, not rows (fin_audit in 032_finance.sql), so
+  // they say what kind of thing changed and never what it said.
+  fin_accounts: 'Finance account',
+  fin_transactions: 'Finance transaction',
+  fin_alerts: 'Finance alert',
+  fin_alert_seen: 'Finance seen mark',
+  fin_settings: 'Finance setting',
 }
 
 function label(row: Record<string, unknown> | null): string | null {
@@ -51,6 +58,11 @@ function label(row: Record<string, unknown> | null): string | null {
 export function describeChange(change: Pick<NanoChange, 'op' | 'table_name' | 'before' | 'after'>): string {
   const noun = NOUNS[change.table_name] ?? (change.table_name.startsWith('ms_') ? 'Med School record' : change.table_name)
   const verb = change.op === 'insert' ? 'Added' : change.op === 'delete' ? 'Deleted' : 'Changed'
+  // The one Finance change whose contents are kept: a category, so it can be undone.
+  if (change.table_name === 'fin_transactions' && change.op === 'update' && change.after && 'category' in change.after) {
+    const to = change.after.category
+    return typeof to === 'string' && to ? `Set a Finance transaction's category to “${to}”` : "Cleared a Finance transaction's category"
+  }
   const name = label(change.after) ?? label(change.before)
   return name ? `${verb} ${noun} “${name}”` : `${verb} ${noun}`
 }
