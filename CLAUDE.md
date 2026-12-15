@@ -60,3 +60,37 @@ profile with role `agent`. She never gets the service role. Her whole contract i
   `nano_authenticator`.
 - **Nothing from the Calendar (`mk_*`) is logged:** no `nano_changes` trigger and no request rows.
   Keep it that way.
+
+## Finance is the owners' alone, and it never moves money
+
+The Finance app (`src/apps/finance`, `supabase/032_finance.sql`) shows the household's Chase and TD
+money to Avi and Jackie. The contract with Nano is `docs/finance-contract.md`. Applying it, the checks
+around that, and rolling it back are in `docs/finance-apply.md`.
+
+- **Tables:** `fin_settings`, `fin_accounts`, `fin_transactions`, `fin_alerts`, `fin_alert_seen`.
+- **Only the last 4 digits** of an account are stored (`last4`, a CHECK). Other CHECKs refuse:
+  - eight or more digits in any text column, in any script;
+  - control characters and line separators;
+  - long text.
+
+  `source_ref` is stored as a SHA-256 of what was sent. Don't loosen any of these.
+- **Owners only.** `fin_member()` is `is_owner()`. The registry marks Finance `ownersOnly`, so it is
+  never a grant. Don't make it follow `has_app()` or add it to anyone's grants.
+- **Nano's limits:**
+  - She reads everything and adds accounts, transactions, balances and alerts.
+  - She does that only on her own or acting for an owner (`fin_nano_ok()`), never for anyone else.
+  - Balances only move forward, and dates more than a day ahead are refused.
+  - **She never deletes:** no delete policy, no DELETE privilege, and `fin_no_nano_delete` refuses one
+    through `nano_undo`.
+  - Her change log keeps ids only for `fin_` rows (`fin_audit`, not `nano_audit`).
+  - Owners can undo her inserts and her category changes, nothing else.
+- **No money-moving controls:** no pay, transfer, send or Zelle anywhere in the app. `rules.test.ts`
+  checks. No launcher notifications either (`silent` in the registry): Nano tells Avi herself.
+- **Saved on the phone.** `fin_` rows are in the saved copy (`src/data/cache.ts`) under the
+  Calendar's rules: tied to the member, account and household, wiped on sign-out and on every
+  change, never logged. Keep it under exactly those rules.
+- **Re-run order: 032 and then 033 after 029**, whenever 029 is re-run. 032 replaces 029's
+  `nano_tables()`, `nano_reach()`, `nano_undo()` and the policies on `nano_changes` and `nano_asks`.
+  033 replaces 029's `profiles_write`, so the old shared sign-in can't make itself anyone.
+- **Expect these advisor warnings and don't "fix" them:** "Signed-In Users Can Execute SECURITY
+  DEFINER Function" for `fin_member()`, `fin_actor()` and `fin_nano_ok()`.

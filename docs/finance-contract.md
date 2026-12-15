@@ -1,17 +1,16 @@
 # Finance: the contract with Nano
 
-Finance shows the household's Chase and TD accounts: balances, every transaction, and alerts. It
-**shows money and never moves any**. Nothing in the app, the database or this contract can pay,
-transfer or send.
+Finance shows the household's Chase and TD accounts to the two owners, Avi and Jackie: balances, every
+transaction, and alerts. It **shows money and never moves any**. Nothing in the app, the database or
+this contract can pay, transfer or send.
 
 Nano fills it in. She reads the bank alert emails in the household's "Bank alerts" Gmail label and
 writes what they say into five tables. Her side is built later, in her own repository. This file is
 the database's side of the agreement: what she writes, how she writes it, and what is refused.
 
-The tables are made by `supabase/032_finance.sql`. **That migration is in this repository but has not
-been applied to the live project yet.** Apply it after `031_nano_pairing.sql`. It redefines
-`nano_tables()` and `nano_reach()` from `029_nano.sql`, so if 029 is ever run again, run 032 again
-after it.
+The tables are made by `supabase/032_finance.sql`. `033_profiles_hardening.sql` goes with it. **Neither
+has been applied to the live project yet.** How to apply them, the checks before and after, and how
+to take them out again are in [`finance-apply.md`](finance-apply.md).
 
 ---
 
@@ -24,10 +23,9 @@ She uses the same contract as every other app (`029_nano.sql`):
 - **Importing emails: she acts on her own.** She sends no `x-nano-for` or `x-nano-ask` header.
 - **Answering Avi or Jackie: she acts for them** (`x-nano-for` or `x-nano-ask`). She reaches
   everything either way.
-- **A friend's request never reaches Finance.** Their reads come back empty and their writes are
-  refused. This holds even for a member who has been granted the app.
-- Every write she makes is logged in `nano_changes`. Avi or Jackie can undo an insert of hers from
-  there.
+- **Acting for anyone else, she reaches nothing.** That includes a member someone granted the app.
+  Finance's rows, her own change-log entries about them, and anyone's questions asked from Finance
+  all come back empty, and her writes are refused.
 - The dry run works here too: `x-nano-dry-run` checks the write in full and keeps nothing (SQLSTATE
   `NANOD`).
 
@@ -44,31 +42,39 @@ and `category_by` itself. Don't send them; anything sent for them is overwritten
 |---|---|
 | `institution` | `'chase'` or `'td'` |
 | `kind` | `'checking'`, `'savings'` or `'credit_card'` |
-| `nickname` | Set once, on insert: a plain default such as `Chase checking`. Up to 30 characters. After that it belongs to Avi and Jackie; she never changes it. |
+| `nickname` | Set once, on insert: a plain default such as `Chase checking`. Up to 30 characters, at most 7 digits. After that it belongs to Avi and Jackie; she never changes it. |
 | `last4` | **Exactly the last four digits**, e.g. `'0000'`. Nothing else is accepted. |
 | `balance_cents` | The balance as the bank states it, in cents. For a card, that is **what is owed**, as a positive number. |
-| `balance_at` | When that balance was true: the time the email gives, else the email's own date. |
+| `balance_at` | When that balance was true: the time the email gives, else the email's own date. **Never more than a day ahead** of now. |
 
 - **Unique on `(institution, kind, last4)`.** Find the account by those three. If it isn't there,
   insert it with `on_conflict=institution,kind,last4` and `Prefer: resolution=ignore-duplicates`,
   then read back its `id`.
-- **A newer balance is a PATCH** of `balance_cents` and `balance_at`.
-- **An older one is quietly ignored.** A `balance_at` earlier than the stored one leaves the stored
-  balance alone, so emails processed out of order can't roll a balance back.
-- `hidden` is the members' switch for a closed account. She doesn't touch it.
+- **A newer balance is a PATCH** of `balance_cents` and `balance_at`. An older one is quietly
+  ignored, so emails processed out of order can't roll a balance back.
+- **A date more than a day ahead is refused**, never stored. One misread date (day and month
+  swapped, say) would otherwise freeze the account. Re-read the date and send it again.
+- `hidden` is the owners' switch for a closed account. She doesn't touch it.
 
 ### `fin_transactions`: one row per transaction
 
 | Column | What she puts there |
 |---|---|
 | `account_id` | The account's id, from above. |
-| `posted_at` | When it happened, from the email. |
+| `posted_at` | When it happened, from the email. Never more than a day ahead. |
 | `amount_cents` | **Signed cents. Negative is money out**: a purchase, a withdrawal, a card charge. Positive is money in: a deposit, a refund, a card payment received. Never 0. |
 | `merchant` | The name as a person would say it (`Corner Grocer`, not the raw card descriptor). Up to 60 characters. |
 | `description` | Optional, a few words (`Laptop`, `Direct deposit`). Up to 120 characters. |
 | `category` | Optional. One of the app's list (below) or a short name of her own: letters, spaces and `& / ' -`, up to 30 characters. |
 | `source` | `'email'` |
-| `source_ref` | The **SHA-256, as 64 lowercase hex characters, of the Gmail message id**. For an email that lists more than one transaction, hash `"<message id>#2"`, `"<message id>#3"` and so on for the second and later ones. |
+| `source_ref` | **The Gmail message id**, as is. For an email that lists more than one transaction, use `"<message id>#2"`, `"<message id>#3"` and so on for the second and later ones. One line, up to 200 characters. **The database stores only its SHA-256**, so the id itself, or anything else sent here, is never kept. |
+
+**At most 7 digits in total across `merchant` and `description` together**:
+- counted in any script (full-width, Arabic-Indic, superscript and so on are digits too);
+- however they are spaced or broken up with letters.
+
+So: no phone numbers, reference numbers, dates or times (`posted_at` holds the time), and no long
+numbers of any kind. If a number must be mentioned, mask it to its last four (`••4417`).
 
 The categories the app offers are Groceries, Dining, Shopping, Bills & utilities, Subscriptions,
 Transport, Health, Home, Entertainment, Travel, Fees, Income, Transfers and Other.
@@ -76,19 +82,27 @@ Transport, Health, Home, Entertainment, Travel, Fees, Income, Transfers and Othe
 **Use `Transfers` for money moved between the household's own accounts, including card
 payments.** It is what keeps those moves out of "spending" and out of the big-charge alerts.
 
+**Pending, then posted.** Some banks send an email when a charge is pending and another when it
+posts. Record it once:
+- Insert it from the first email.
+- When the second arrives, correct `posted_at` and `amount_cents` on her own row; don't insert a
+  second one.
+- Match on the same account, a similar amount, the same merchant, and a few days' window.
+
 ### `fin_alerts`: only her "unusual" flags
 
 | Column | What she puts there |
 |---|---|
 | `kind` | `'unusual'` |
 | `transaction_id` | The transaction she is flagging. The database fills `account_id` from it. For an account-level worry with no transaction, give `account_id` instead. |
-| `note` | Why, in her own words, up to 140 characters (`First charge here, late at night`). |
-| `as_of` | The transaction's `posted_at`, or when the thing happened. |
+| `note` | Why, in her own words: up to 140 characters, at most 7 digits (`First charge here, late at night`). |
+| `as_of` | The transaction's `posted_at`, or when the thing happened. Never more than a day ahead. |
 
 **The other three kinds are raised by the database, so don't insert them:**
 
 - `large`: a money-out transaction bigger than the line (below), when it arrives. Not when its
-  category on arrival is `Transfers`.
+  category on arrival is `Transfers`. A late `Transfers` tag doesn't take the alert back: Avi's
+  call, Dec 14.
 - `low_balance`: a checking or savings balance crossing under `low_balance_cents`.
 - `overdrawn`: a checking or savings balance crossing under zero.
 
@@ -106,16 +120,18 @@ one that is already there, she gets a unique violation, which means it is alread
 
 ### `fin_alert_seen`: read only, for her
 
-Each member's own "seen" marks. She never writes them.
+Each owner's own "seen" marks. She never writes them.
 
 ---
 
 ## The idempotency rule
 
-- **`source_ref` is unique per account** (`unique (account_id, source_ref)`). The same email is one
-  transaction per account, however many times it is read.
+- **`source_ref` is unique per account** (`unique (account_id, source_ref)`, compared on the stored
+  hash). The same email is one transaction per account, however many times it is read.
 - Insert with `on_conflict=account_id,source_ref` and `Prefer: resolution=ignore-duplicates`, or
   treat a `23505` unique violation as "already recorded": a success.
+- Send the same `source_ref` for the same email every time. The raw message id, or its own hash, is
+  fine, as long as it never changes from one read to the next.
 - Accounts work the same way on `(institution, kind, last4)`, and alerts on one-per-transaction and
   one-per-balance.
 - Re-reading the whole label is therefore safe. It adds nothing that is already there and rolls no
@@ -128,17 +144,24 @@ Each member's own "seen" marks. She never writes them.
 | Table | Any row | Rows she added herself |
 |---|---|---|
 | `fin_accounts` | `balance_cents`, `balance_at` (forward in time only) | also `institution`, `kind`, `last4`, to fix a misread |
-| `fin_transactions` | `category`, unless a member has set it | also `posted_at`, `amount_cents`, `merchant`, `description` |
+| `fin_transactions` | `category`, unless an owner has set it, or cleared it | also `posted_at`, `amount_cents`, `merchant`, `description` |
 | `fin_alerts` | nothing | `note` |
 | `fin_settings`, `fin_alert_seen` | nothing | – |
 
-- **A member's category wins.** Once Avi or Jackie picks a category, she can't change it back.
+- **An owner's category wins**, including an owner's choice of none. Once Avi or Jackie sets or
+  clears a category, she can't change it.
 - `account_id`, `source`, `source_ref`, ids and the stamps never change.
 - A change outside these columns is refused with `finance: <table> can't be changed that way here`.
   It is never quietly dropped.
 
-Members change even less:
+**What can be undone.** Everything she writes is in her change log (`nano_changes`), but for Finance
+it keeps **ids and stamps only, never the money**:
+- An owner can undo **her insert** of a row: it goes.
+- An owner can undo **her change of a category**: it goes back, and it becomes the owner's choice.
+- **Balances can't be undone.** They only move forward, and the next email puts one right.
+- Any other Finance undo is refused, never marked undone while nothing changes.
 
+The owners change even less:
 - an account's `nickname` and `hidden`;
 - a transaction's `category`;
 - the two lines;
@@ -150,38 +173,38 @@ They don't insert or delete money rows. There is no manual entry.
 
 ## Never
 
-- **She never deletes.** There is no delete policy for her on any Finance table, and a trigger
-  refuses a delete in her session that comes any other way (an undo included).
+- **She never deletes.** There is no delete policy for her on any Finance table, signed-in sessions
+  have no DELETE privilege on them (only on seen marks), and a trigger refuses a delete in her
+  session even through `nano_undo`.
 - **She never stores a full account number, card number or routing number.** Accounts keep `last4`
-  and nothing else. **No text column accepts a run of nine or more digits**, however they are spaced
-  or punctuated. Mask any long number to its last four (`••4417`), and leave out phone numbers,
-  reference numbers, dates and times: `posted_at` holds the time.
-- **She never stores email text.** No column takes a line break, every text column is short, and an
-  email is referred to only by the hash in `source_ref`.
+  and nothing else. No text column takes eight or more digits.
+- **She never stores email text.** No column takes a control character or a line or paragraph
+  separator, every text column is short, and an email is referred to only by the hash the database
+  makes of its id.
 
 What the database refuses, and what each refusal means:
 
 | Error | Means | Do |
 |---|---|---|
-| `23514` check violation | A long number, a line break, too long, a bad `last4`, `source_ref` not 64 hex characters, or an unknown kind or bank | Fix the value: mask, shorten, hash |
+| `23514` check violation | Too many digits, a control character, too long, a bad `last4`, an unknown kind or bank, an alert line out of range | Fix the value: mask, shorten, take the number out |
 | `23505` unique violation | Already recorded | Treat it as a success |
-| `42501` / "row-level security" | Acting for a friend, or a table she doesn't write | Don't retry |
+| `42501` / "row-level security" / "permission denied" | Acting for someone who isn't an owner, a table she doesn't write, or a delete | Don't retry |
+| `finance: … more than a day ahead` | A date in the future | Re-read the date |
+| `finance: source_ref is the email's id …` | An empty, multi-line or overlong `source_ref` | Send the message id |
 | `finance: … can't be changed that way here` | A column that isn't hers to change | Leave it |
 
 ---
 
-## For whoever applies the migration
+## Where things stand
 
-- **Run order:** after 031. Run it again after 029 whenever 029 is re-run.
-- **Expected advisor warnings:** "Signed-In Users Can Execute SECURITY DEFINER Function" for
-  `fin_member()` and `fin_actor()`. They are row-level-security helpers, like the `nano_*` ones.
-- **Realtime:** all five tables are in `supabase_realtime`, with `REPLICA IDENTITY FULL`, so phones
-  see her rows as they land.
-- **Phones:** the app keeps no Finance rows on the phone. They load live on every cold start
-  (`src/data/cache.ts`).
-- **Reach:** members with the finance app and a session of their own. Owners have every app; a
-  friend only if an owner ticks Finance for them. The old shared sign-in, which is nobody, gets
-  nothing.
+- **Owners only.** `fin_member()` is `is_owner()`. App grants don't open Finance to anyone, and the
+  launcher never offers it as one.
+- **Saved on the phone.** The owners' phones keep Finance in the launcher's saved copy, so it opens
+  at once. The copy has the Calendar's protections:
+  - it belongs to one member, account and household;
+  - it is wiped on sign-out, a change of member or household, and at start-up with no session;
+  - it is deleted when anyone else reads it, and never logged.
+- **No launcher notifications.** Nano tells Avi herself.
 - **Nothing personal goes here.** The repository is public. Examples use made-up values only.
 
 ### An example, with made-up values
@@ -196,7 +219,7 @@ Prefer: resolution=ignore-duplicates, return=representation
   "merchant": "ElectroWorld",
   "category": "Shopping",
   "source": "email",
-  "source_ref": "9f2c…(64 hex characters)…e1" }
+  "source_ref": "<sample-message-id@mail.example>" }
 ```
 
 ```http
