@@ -109,10 +109,12 @@ describe('Nano access for every app', () => {
 /*
   Finance gives Nano less than the other apps: she reads, adds and corrects,
   and never deletes. Its policies are written out in 032_finance.sql rather
-  than made by 029's loop, so they are checked here by name.
+  than made by 029's loop, so they are checked here by name, with the fixes
+  from the Dec 14 review (B1, M1, M2, L1-L3, L5-L7).
 */
 describe("Finance's rules for Nano", () => {
   const fin = migrations.find((m) => m.file === '032_finance.sql')!.sql
+  const hardening = migrations.find((m) => m.file === '033_profiles_hardening.sql')!.sql
   const tables = APPS.find((a) => a.id === 'finance')!.nano.tables
 
   it('gives her a read policy on every Finance table, and a delete policy on none', () => {
@@ -122,19 +124,57 @@ describe("Finance's rules for Nano", () => {
     for (const t of tables) expect(fin).toContain(`'${t}'`)
   })
 
-  it('logs her Finance changes like every other app table', () => {
-    expect(fin).toMatch(/create trigger nano_audit after insert or update or delete on %I/)
+  it("reaches Finance only on her own or for an owner, without leaning on nano_reach's list", () => {
+    expect(fin).toMatch(/create or replace function fin_nano_ok\(\)/)
+    expect(fin).toContain("using ((select fin_nano_ok()))', t)")
+    expect(fin).not.toMatch(/nano_reach\(''finance''/)
+  })
+
+  it('logs her Finance changes by id only, never the money', () => {
+    expect(fin).toMatch(/create trigger fin_audit after insert or update or delete on %I/)
+    expect(fin).toMatch(/drop trigger if exists nano_audit on %I/)
+    expect(fin).not.toMatch(/create trigger nano_audit/)
+    expect(fin).toMatch(/keep\s+text\[\] := array\[pk, 'updated_at'\]/)
     expect(fin).toMatch(/create trigger zz_nano_dry_run/)
   })
 
-  it('never lets the old shared sign-in in', () => {
-    expect(fin).toMatch(/current_profile_id\(\) is not null and has_app\('finance'\)/)
+  it("closes her change log and Finance questions to a friend's request (B1)", () => {
+    expect(fin).toMatch(/create policy nano_changes_read on nano_changes[\s\S]*?table_name not like 'fin\\_%' or \(select fin_nano_ok\(\)\)/)
+    expect(fin).toMatch(/create policy nano_asks_read on nano_asks[\s\S]*?app_id <> 'finance' or \(select fin_nano_ok\(\)\)/)
+    expect(fin).toMatch(/create policy nano_asks_insert on nano_asks[\s\S]*?app_id <> 'finance' or is_owner\(\)/)
   })
 
-  it('refuses full numbers and email text where a check can see them', () => {
+  it('is the owners alone (M1), and never the old shared sign-in', () => {
+    expect(fin).toMatch(/create or replace function fin_member\(\) returns boolean[\s\S]*?select is_owner\(\)/)
+    expect(hardening).toMatch(/create policy profiles_write on profiles for all to authenticated\s+using \(is_owner\(\)\) with check \(is_owner\(\)\)/)
+    expect(hardening).toContain("raise exception 'Only an owner, signed in as themselves, can change who someone is'")
+  })
+
+  it('refuses full numbers, email text and far-future dates where a check can see them', () => {
     expect(fin).toContain("check (last4 ~ '^[0-9]{4}$')")
     expect(fin).toContain("check (source_ref ~ '^[0-9a-f]{64}$')")
-    expect(fin).toContain("constraint fin_transactions_once unique (account_id, source_ref)")
-    expect(fin).toMatch(/regexp_replace\(coalesce\(t, ''\), '\[\^\[:alnum:\]\]', '', 'g'\) !~ '\[0-9\]\{9,\}'/)
+    expect(fin).toContain("new.source_ref := encode(sha256(convert_to(new.source_ref, 'UTF8')), 'hex')")
+    expect(fin).toContain('constraint fin_transactions_once unique (account_id, source_ref)')
+    expect(fin).toContain("normalize(coalesce(t, ''), NFKC)")
+    expect(fin).toContain('select length(fin_digits(t)) < 8')
+    expect(fin).toContain("check (fin_no_long_numbers(merchant || ' ' || coalesce(description, '')))")
+    expect(fin).toContain("t !~ E'[[:cntrl:]\\u0085\\u2028\\u2029]'")
+    expect(fin).toContain("ahead    constant timestamptz := now() + interval '1 day'")
+  })
+
+  it('takes away the table privileges no policy uses (L3)', () => {
+    expect(fin).toContain('revoke truncate, references, trigger on fin_settings, fin_accounts, fin_transactions, fin_alerts, fin_alert_seen from authenticated;')
+    expect(fin).toContain('revoke delete on fin_settings, fin_accounts, fin_transactions, fin_alerts from authenticated;')
+  })
+
+  it("redefines nano_undo with Finance's rules and nothing else changed for other apps", () => {
+    const nanoUndo029 = nanoSql.slice(nanoSql.indexOf('create or replace function nano_undo('), nanoSql.indexOf('end $$;', nanoSql.indexOf('create or replace function nano_undo(')))
+    expect(fin).toContain("raise exception 'nano: in Finance only her category changes can be undone; balances only move forward'")
+    expect(fin).toContain('same := case when fin then cur @> c.after else cur is not distinct from c.after end;')
+    // 029's statements are all still there, in order.
+    for (const line of ["select * into c from nano_changes where id = change_id for update;", "execute format('delete from %I t where t.%I::text = $1', c.table_name, pk) using c.row_key;"]) {
+      expect(nanoUndo029).toContain(line)
+      expect(fin).toContain(line)
+    }
   })
 })

@@ -22,18 +22,24 @@
 -- digits, however they are spaced or punctuated, a line break, or more than
 -- a short line. An email is referred to only by a SHA-256 hash of its id.
 --
--- Who: members granted the finance app (owners have every app), each signed
--- in as themselves. The old shared sign-in, which is nobody in particular,
--- gets nothing here. Nano through her own policies below: she reads
--- everything, adds accounts, transactions, balances and alerts, sets
--- categories and corrects her own rows. She never deletes.
+-- Who: the household's owners (Avi and Jackie), each signed in as
+-- themselves. Nobody else, whatever their app grants say: not a friend, not
+-- a member someone ticked Finance for, not the old shared sign-in. Nano
+-- through her own policies below, only on her own or acting for an owner:
+-- she reads everything, adds accounts, transactions, balances and alerts,
+-- sets categories and corrects her own rows. She never deletes.
+--
+-- Her change log (nano_changes) keeps ids and stamps for Finance rows, never
+-- the money in them; a friend's request can't read those either, nor
+-- anyone's Finance questions in nano_asks.
 --
 -- Safe to run more than once. Run it after 031_nano_pairing.sql.
 --
--- It also redefines two of 029_nano.sql's functions with Finance added:
--- nano_tables() (the list of every app table Nano works in) and nano_reach()
--- (Finance is never reached for a friend). If 029 is ever run again, run
--- this file again after it.
+-- It also replaces parts of 029_nano.sql with Finance added: nano_tables()
+-- (the list of every app table Nano works in), nano_reach() (Finance is
+-- never reached for a friend), nano_undo() (Finance's undo rules), and the
+-- read policies on nano_changes and nano_asks. If 029 is ever run again, run
+-- this file again after it (and 033 after that).
 --
 -- Nothing personal goes in this file: the repository is public.
 
@@ -42,19 +48,63 @@
 -- ---------------------------------------------------------------------------
 
 /*
-  No run of nine or more digits once everything that isn't a letter or a
-  digit is taken out: "4111 1111 1111 1111", "4111-1111-1111-1111" and a
-  routing number all fail; "Store 0042", "••4417" and "Dec 14" pass.
+  The digits in a piece of text, whatever script or style they're written
+  in, as plain 0-9, and nothing else: NFKC folds full-width, superscript,
+  circled and mathematical digits into 0-9, and translate() maps every other
+  script's decimal digits (Arabic-Indic, Persian, Devanagari, Bengali, Thai
+  and the rest of Unicode's decimal digit sets). Built here from the first
+  code point of each set, so no script's digits are written into this file.
+*/
+do $fin$
+declare
+  starts int[] := array[
+    x'0660'::int, x'06F0'::int, x'07C0'::int, x'0966'::int, x'09E6'::int, x'0A66'::int, x'0AE6'::int,
+    x'0B66'::int, x'0BE6'::int, x'0C66'::int, x'0CE6'::int, x'0D66'::int, x'0DE6'::int, x'0E50'::int,
+    x'0ED0'::int, x'0F20'::int, x'1040'::int, x'1090'::int, x'17E0'::int, x'1810'::int, x'1946'::int,
+    x'19D0'::int, x'1A80'::int, x'1A90'::int, x'1B50'::int, x'1BB0'::int, x'1C40'::int, x'1C50'::int,
+    x'A620'::int, x'A8D0'::int, x'A900'::int, x'A9D0'::int, x'A9F0'::int, x'AA50'::int, x'ABF0'::int,
+    x'FF10'::int, x'104A0'::int, x'10D30'::int, x'11066'::int, x'110F0'::int, x'11136'::int,
+    x'111D0'::int, x'112F0'::int, x'11450'::int, x'114D0'::int, x'11650'::int, x'116C0'::int,
+    x'11730'::int, x'118E0'::int, x'11950'::int, x'11C50'::int, x'11D50'::int, x'11DA0'::int,
+    x'11F50'::int, x'16A60'::int, x'16AC0'::int, x'16B50'::int, x'1D7CE'::int, x'1D7D8'::int,
+    x'1D7E2'::int, x'1D7EC'::int, x'1D7F6'::int, x'1E140'::int, x'1E2F0'::int, x'1E4F0'::int,
+    x'1E950'::int, x'1FBF0'::int];
+  src text := '';
+  dst text := '';
+  b int;
+begin
+  foreach b in array starts loop
+    for i in 0 .. 9 loop
+      src := src || chr(b + i);
+      dst := dst || i::text;
+    end loop;
+  end loop;
+  execute format($f$
+    create or replace function fin_digits(t text) returns text
+    language sql immutable set search_path = public as $body$
+      select regexp_replace(translate(normalize(coalesce(t, ''), NFKC), %L, %L), '[^0-9]', '', 'g')
+    $body$ $f$, src, dst);
+end $fin$;
+
+/*
+  No more than seven digits in all, counted across the whole text in any
+  script, however they're spaced, punctuated or broken up with letters: a
+  card number, an account number and a routing number all fail, whole or in
+  pieces; "Store 0042", "••4417" and "Dec 14" pass.
 */
 create or replace function fin_no_long_numbers(t text) returns boolean
 language sql immutable set search_path = public as $$
-  select regexp_replace(coalesce(t, ''), '[^[:alnum:]]', '', 'g') !~ '[0-9]{9,}'
+  select length(fin_digits(t)) < 8
 $$;
 
-/* One short line: at most `max_len` characters, no line breaks or tabs, no long numbers. */
+/*
+  One short line: at most `max_len` characters, no control characters (line
+  breaks, tabs, vertical tabs, form feeds) or Unicode line and paragraph
+  separators, and few digits.
+*/
 create or replace function fin_short_line(t text, max_len integer) returns boolean
 language sql immutable set search_path = public as $$
-  select t is null or (length(t) <= max_len and t !~ '[\r\n\t]' and fin_no_long_numbers(t))
+  select t is null or (length(t) <= max_len and t !~ E'[[:cntrl:]\u0085\u2028\u2029]' and fin_no_long_numbers(t))
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -106,14 +156,18 @@ create table if not exists fin_transactions (
   -- Who set the category last. A member's choice is never overwritten by Nano.
   category_by   uuid references profiles(id) on delete set null,
   source        text not null default 'email' check (source in ('email')),
-  -- SHA-256 (hex) of the email's id: never the email itself.
+  -- SHA-256 (hex) of whatever reference was sent: fin_guard hashes it on the
+  -- way in, so a raw value can never be stored here.
   source_ref    text not null check (source_ref ~ '^[0-9a-f]{64}$'),
   created_by    uuid references profiles(id) on delete set null,
   updated_by    uuid references profiles(id) on delete set null,
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now(),
   -- The idempotency rule: one email is one transaction per account.
-  constraint fin_transactions_once unique (account_id, source_ref)
+  constraint fin_transactions_once unique (account_id, source_ref),
+  -- Few digits across the merchant and the note together: a number split
+  -- between the two is still one number.
+  constraint fin_transactions_text_digits check (fin_no_long_numbers(merchant || ' ' || coalesce(description, '')))
 );
 create index if not exists fin_transactions_posted on fin_transactions (posted_at desc);
 create index if not exists fin_transactions_account on fin_transactions (account_id, posted_at desc);
@@ -127,7 +181,7 @@ create table if not exists fin_alerts (
   -- The charge (signed, as in the transaction) or the balance.
   amount_cents     bigint check (amount_cents is null or abs(amount_cents) < 100000000000),
   -- The line it crossed, for 'large' and 'low_balance'.
-  threshold_cents  bigint,
+  threshold_cents  bigint check (threshold_cents is null or threshold_cents between 0 and 10000000),
   -- Nano's reason for an 'unusual' flag, in her own words.
   note             text check (fin_short_line(note, 140)),
   -- When the thing it is about happened: the transaction, or the balance.
@@ -171,15 +225,23 @@ $$;
   Stamps who and when. Then holds each writer to their columns; a change to
   anything else is refused, not quietly dropped:
 
-    a member   the account's nickname and hidden; a transaction's category;
-               the settings
+    an owner   the account's nickname and hidden; a transaction's category
+               (even to none: then it stays theirs); the settings
     Nano       an account's balance (only ever forward in time); a
                category nobody in the household has set; and on rows she
                added herself, the facts she might have misread
     nobody     ids, where a row came from, who made it, or when
 
-  A change from the SQL editor (no session) is maintenance and passes.
-  Rows made by the alert triggers below belong to nobody.
+  Also, for everyone, a session or none:
+    - no date more than a day ahead (balance_at, posted_at, as_of): one
+      misread date would otherwise freeze a balance for good;
+    - a transaction's source_ref is stored as the SHA-256 of what was sent,
+      so whatever Nano sends, no raw value is ever kept.
+
+  A change from the SQL editor (no session) is maintenance and passes the
+  column rules. So does the database's own follow-on update when a profile
+  is deleted (its id set to null in the *_by columns). Rows made by the
+  alert triggers below belong to nobody.
 */
 create or replace function fin_guard() returns trigger
 language plpgsql set search_path = public as $$
@@ -187,8 +249,25 @@ declare
   me       uuid := fin_actor();
   is_nano  boolean := nano_id() is not null;
   allowed  text[] := array['updated_at', 'updated_by'];
+  by_cols  constant text[] := array['created_by', 'updated_by', 'category_by'];
+  ahead    constant timestamptz := now() + interval '1 day';
+  n        jsonb := to_jsonb(new);
   mine     boolean;
 begin
+  -- Dates: nothing more than a day ahead, on the way in or when changed.
+  if (n ->> 'balance_at')::timestamptz > ahead
+     and (tg_op = 'INSERT' or (n ->> 'balance_at') is distinct from (to_jsonb(old) ->> 'balance_at')) then
+    raise exception 'finance: a balance dated % is more than a day ahead; check the date', n ->> 'balance_at';
+  end if;
+  if (n ->> 'posted_at')::timestamptz > ahead
+     and (tg_op = 'INSERT' or (n ->> 'posted_at') is distinct from (to_jsonb(old) ->> 'posted_at')) then
+    raise exception 'finance: a transaction dated % is more than a day ahead; check the date', n ->> 'posted_at';
+  end if;
+  if (n ->> 'as_of')::timestamptz > ahead
+     and (tg_op = 'INSERT' or (n ->> 'as_of') is distinct from (to_jsonb(old) ->> 'as_of')) then
+    raise exception 'finance: an alert dated % is more than a day ahead; check the date', n ->> 'as_of';
+  end if;
+
   if tg_op = 'INSERT' then
     if tg_table_name <> 'fin_settings' then
       new.created_by := case when pg_trigger_depth() > 1 then null else coalesce(me, new.created_by) end;
@@ -198,7 +277,19 @@ begin
     new.updated_at := now();
     if tg_table_name = 'fin_transactions' then
       new.category_by := case when new.category is null then null else new.created_by end;
+      if new.source_ref is null or length(new.source_ref) not between 1 and 200 or new.source_ref ~ '[[:cntrl:]]' then
+        raise exception 'finance: source_ref is the email''s id (one line, up to 200 characters)';
+      end if;
+      new.source_ref := encode(sha256(convert_to(new.source_ref, 'UTF8')), 'hex');
     end if;
+    return new;
+  end if;
+
+  -- A deleted profile's id set to null by the database itself, nothing else.
+  if pg_trigger_depth() > 1
+     and (n - by_cols) = (to_jsonb(old) - by_cols)
+     and not exists (select 1 from unnest(by_cols) k
+                      where n -> k is distinct from to_jsonb(old) -> k and n -> k <> 'null'::jsonb) then
     return new;
   end if;
 
@@ -236,7 +327,8 @@ begin
       allowed := allowed || array['category', 'category_by'];
     end if;
     if new.category is distinct from old.category then
-      new.category_by := case when new.category is null then null else me end;
+      -- An owner's choice is theirs, even "none"; Nano clearing her own leaves it open.
+      new.category_by := case when is_nano and new.category is null then null else me end;
     else
       new.category_by := old.category_by;
     end if;
@@ -248,7 +340,7 @@ begin
 
   if (to_jsonb(new) - allowed) is distinct from (to_jsonb(old) - allowed) then
     raise exception 'finance: % can''t be changed that way here', tg_table_name
-      using hint = case when is_nano then 'see docs/finance-contract.md' else 'members change nicknames, categories and the alert lines' end;
+      using hint = case when is_nano then 'see docs/finance-contract.md' else 'owners change nicknames, categories and the alert lines' end;
   end if;
   return new;
 end $$;
@@ -351,12 +443,14 @@ create trigger fin_alert_balance after insert or update of balance_cents, balanc
 -- ---------------------------------------------------------------------------
 
 /*
-  A member with the finance app, signed in as themselves. Not the old shared
-  sign-in (it belongs to nobody) and not Nano (her reach is section 6).
+  An owner, signed in as themselves: Finance is Avi's and Jackie's, whatever
+  the app grants say. Not a member or guest someone ticked Finance for, not
+  the old shared sign-in (it belongs to nobody), not a switched-off owner,
+  and not Nano (her reach is section 6).
 */
 create or replace function fin_member() returns boolean
 language sql stable security definer set search_path = public as $$
-  select current_profile_id() is not null and has_app('finance')
+  select is_owner()
 $$;
 
 alter table fin_settings enable row level security;
@@ -365,8 +459,13 @@ alter table fin_transactions enable row level security;
 alter table fin_alerts enable row level security;
 alter table fin_alert_seen enable row level security;
 
--- The publishable key on its own reaches none of it.
+-- The publishable key on its own reaches none of it. Signed-in sessions keep
+-- only what the policies below can use: no TRUNCATE (row-level security
+-- doesn't cover it), no REFERENCES or TRIGGER, and DELETE only on seen marks.
 revoke all on fin_settings, fin_accounts, fin_transactions, fin_alerts, fin_alert_seen from anon;
+revoke truncate, references, trigger on fin_settings, fin_accounts, fin_transactions, fin_alerts, fin_alert_seen from authenticated;
+revoke delete on fin_settings, fin_accounts, fin_transactions, fin_alerts from authenticated;
+revoke insert on fin_settings from authenticated;
 
 do $$
 declare
@@ -380,7 +479,7 @@ begin
   end loop;
 end $$;
 
--- Read: everything, for a member with the app. Seen marks: their own.
+-- Read: everything, for an owner. Seen marks: their own.
 create policy fin_read on fin_settings for select to authenticated using ((select fin_member()));
 create policy fin_read on fin_accounts for select to authenticated using ((select fin_member()));
 create policy fin_read on fin_transactions for select to authenticated using ((select fin_member()));
@@ -482,6 +581,23 @@ begin
 end $$;
 
 /*
+  Nano, on her own or acting for an owner. Finance never answers anyone
+  else's request, whatever nano_reach() says: the check is here, so
+  re-running 029 (which would put nano_reach() back without Finance in it)
+  can't open Finance to a friend's request.
+*/
+create or replace function fin_nano_ok() returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare
+  who uuid;
+begin
+  if nano_id() is null then return false; end if;
+  who := nano_acting_for();
+  return who is null
+      or exists (select 1 from profiles p where p.id = who and p.role = 'owner' and p.is_active);
+end $$;
+
+/*
   Her policies, written out rather than made by 029's loop: Finance gives
   her less than the other apps. She reads all five tables; adds accounts,
   transactions and alerts; updates accounts, transactions and her own
@@ -498,18 +614,58 @@ begin
     execute format('drop policy if exists nano_update on %I', t);
     execute format('drop policy if exists nano_delete on %I', t);
     execute format('create policy nano_read on %I for select to authenticated
-                      using ((select nano_id()) is not null and nano_reach(''finance'', null, false))', t);
+                      using ((select fin_nano_ok()))', t);
   end loop;
   foreach t in array array['fin_accounts', 'fin_transactions', 'fin_alerts'] loop
     execute format('create policy nano_insert on %I for insert to authenticated
-                      with check ((select nano_id()) is not null and nano_reach(''finance'', null, true))', t);
+                      with check ((select fin_nano_ok()))', t);
     execute format('create policy nano_update on %I for update to authenticated
-                      using ((select nano_id()) is not null and nano_reach(''finance'', null, true))
-                      with check ((select nano_id()) is not null and nano_reach(''finance'', null, true))', t);
+                      using ((select fin_nano_ok())) with check ((select fin_nano_ok()))', t);
   end loop;
 end $$;
 
--- Her change log, the refusals and the dry run, as on every other app table (029, section 5).
+/*
+  Her change log for Finance: what she did, to which row, when and for whom,
+  but not the money. Each entry keeps the row's id and updated_at (enough to
+  tell whether anyone has changed it since), and, when all she changed was a
+  transaction's category, the category before and after, so an owner can
+  undo it. Amounts, balances, merchants, notes and last 4s never reach
+  nano_changes. Otherwise the same as 029's nano_audit().
+*/
+create or replace function fin_audit() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  pk    text := tg_argv[0];
+  keep  text[] := array[pk, 'updated_at'];
+  cat   constant text[] := array['category', 'category_by', 'updated_at', 'updated_by'];
+  b     jsonb;
+  a     jsonb;
+  ask   uuid;
+begin
+  if nano_id() is null then return null; end if;
+  if tg_table_name = 'fin_transactions' and tg_op = 'UPDATE'
+     and (to_jsonb(new) - cat) = (to_jsonb(old) - cat)
+     and (to_jsonb(new) ->> 'category') is distinct from (to_jsonb(old) ->> 'category') then
+    keep := keep || array['category', 'category_by'];
+  end if;
+  if tg_op <> 'INSERT' then
+    select jsonb_object_agg(e.key, e.value) into b from jsonb_each(to_jsonb(old)) e where e.key = any(keep);
+  end if;
+  if tg_op <> 'DELETE' then
+    select jsonb_object_agg(e.key, e.value) into a from jsonb_each(to_jsonb(new)) e where e.key = any(keep);
+  end if;
+  begin
+    ask := nano_header('x-nano-ask')::uuid;
+  exception when invalid_text_representation then
+    ask := null;
+  end;
+  insert into nano_changes (table_name, row_key, op, before, after, acting_for, ask_id)
+  values (tg_table_name, coalesce(a, b) ->> pk, lower(tg_op), b, a, nano_acting_for(), ask);
+  return null;
+end $$;
+
+-- Her change log (ids only, above), the refusals and the dry run, as on
+-- every other app table (029, section 5).
 do $$
 declare
   t  text;
@@ -518,8 +674,9 @@ begin
   foreach t in array array['fin_settings', 'fin_accounts', 'fin_transactions', 'fin_alerts', 'fin_alert_seen'] loop
     pk := case when t = 'fin_settings' then 'singleton' else 'id' end;
     execute format('drop trigger if exists nano_audit on %I', t);
-    execute format('create trigger nano_audit after insert or update or delete on %I
-                      for each row execute function nano_audit(%L)', t, pk);
+    execute format('drop trigger if exists fin_audit on %I', t);
+    execute format('create trigger fin_audit after insert or update or delete on %I
+                      for each row execute function fin_audit(%L)', t, pk);
     execute format('drop trigger if exists nano_guard_delete on %I', t);
     execute format('create trigger nano_guard_delete after delete on %I referencing old table as old_rows
                       for each statement execute function nano_guard()', t);
@@ -531,6 +688,114 @@ begin
                       for each statement execute function nano_dry_run()', t);
   end loop;
 end $$;
+
+/*
+  029's nano_undo(), with Finance's rules:
+
+  - Finance entries carry ids, not rows (fin_audit), so "is it still as she
+    left it?" compares the stamps that were kept (containment) instead of
+    the whole row. Every other app compares the whole row, exactly as before.
+  - In Finance only two things can be undone: her insert of a row (an owner
+    removes it; Nano can't, fin_no_nano_delete), and her change of a
+    transaction's category (an owner, or Nano for an owner, puts it back;
+    fin_guard then records the owner as having chosen it). Balances only
+    move forward: undoing a balance, or any other Finance change, is refused
+    rather than marked undone while nothing changes.
+*/
+create or replace function nano_undo(change_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  c    nano_changes;
+  me   uuid := current_profile_id();
+  pk   text;
+  cur  jsonb;
+  cols text;
+  who  uuid;
+  fin  boolean;
+  same boolean;
+begin
+  select * into c from nano_changes where id = change_id for update;
+  if c.id is null then raise exception 'nano: no such change'; end if;
+  if c.undone_at is not null then raise exception 'nano: that change was already undone'; end if;
+
+  if nano_id() is not null then
+    who := nano_acting_for();
+    if not (who is null
+            or who = c.acting_for
+            or (select role from profiles where id = who) = 'owner') then
+      raise exception 'nano: that change wasn''t made for the person asking';
+    end if;
+  elsif not (is_owner() or (me is not null and c.acting_for = me)) then
+    raise exception 'nano: only Avi, Jackie or the person it was for can undo that';
+  end if;
+
+  fin := c.table_name like 'fin\_%';
+  if fin then
+    if c.op = 'update' and not (c.table_name = 'fin_transactions' and c.before ? 'category' and c.after ? 'category') then
+      raise exception 'nano: in Finance only her category changes can be undone; balances only move forward';
+    end if;
+    if c.op = 'delete' then
+      raise exception 'nano: Finance rows are never deleted, so there is nothing to put back';
+    end if;
+  end if;
+
+  select a.attname into pk
+    from pg_index i
+    join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
+   where i.indrelid = format('public.%I', c.table_name)::regclass and i.indisprimary
+   limit 1;
+
+  execute format('select to_jsonb(t) from %I t where t.%I::text = $1', c.table_name, pk)
+     into cur using c.row_key;
+  same := case when fin then cur @> c.after else cur is not distinct from c.after end;
+
+  if c.op = 'insert' then
+    if cur is null then raise exception 'nano: it''s already gone'; end if;
+    if not same then raise exception 'nano: someone has changed it since, so it was left alone'; end if;
+    execute format('delete from %I t where t.%I::text = $1', c.table_name, pk) using c.row_key;
+  elsif c.op = 'update' then
+    if cur is null then raise exception 'nano: it has been deleted since'; end if;
+    if not same then raise exception 'nano: someone has changed it since, so it was left alone'; end if;
+    select string_agg(format('%I', k), ', ') into cols from jsonb_object_keys(c.before) k;
+    execute format('update %I t set (%s) = (select %s from jsonb_populate_record(null::%I, $1)) where t.%I::text = $2',
+                   c.table_name, cols, cols, c.table_name, pk)
+      using c.before, c.row_key;
+  else
+    if cur is not null then raise exception 'nano: it''s back already'; end if;
+    execute format('insert into %I select * from jsonb_populate_record(null::%I, $1)', c.table_name, c.table_name)
+      using c.before;
+  end if;
+
+  update nano_changes set undone_at = now(), undone_by = coalesce(me, nano_id()) where id = change_id;
+end $$;
+
+/*
+  029's read policies on her change log and her requests, closed for Finance
+  (B1 in the Dec 14 review): a friend's request, or a member's own view, never
+  reads a Finance entry in nano_changes, and nobody but the owners (and Nano
+  working for them, or on her own) reads a Finance question in nano_asks.
+  Only an owner can ask a question from Finance in the first place.
+*/
+drop policy if exists nano_changes_read on nano_changes;
+create policy nano_changes_read on nano_changes for select to authenticated
+  using (is_owner()
+         or (acting_for = current_profile_id() and table_name not like 'fin\_%')
+         or ((select nano_id()) is not null and (table_name not like 'fin\_%' or (select fin_nano_ok()))));
+
+drop policy if exists nano_asks_read on nano_asks;
+drop policy if exists nano_asks_insert on nano_asks;
+drop policy if exists nano_asks_update on nano_asks;
+create policy nano_asks_read on nano_asks for select to authenticated
+  using (asked_by = current_profile_id()
+         or ((select nano_id()) is not null and (app_id <> 'finance' or (select fin_nano_ok()))));
+create policy nano_asks_insert on nano_asks for insert to authenticated
+  with check (asked_by = current_profile_id() and status = 'waiting' and answer is null
+              and (app_id <> 'finance' or is_owner()));
+create policy nano_asks_update on nano_asks for update to authenticated
+  using (asked_by = current_profile_id()
+         or ((select nano_id()) is not null and (app_id <> 'finance' or (select fin_nano_ok()))))
+  with check (asked_by = current_profile_id()
+              or ((select nano_id()) is not null and (app_id <> 'finance' or (select fin_nano_ok()))));
 
 -- ---------------------------------------------------------------------------
 -- 7. Realtime, grants and notes
@@ -555,14 +820,24 @@ revoke execute on function fin_no_nano_delete() from public, anon, authenticated
 revoke execute on function fin_alert_fill() from public, anon, authenticated;
 revoke execute on function fin_alert_large() from public, anon, authenticated;
 revoke execute on function fin_alert_balance() from public, anon, authenticated;
+revoke execute on function fin_audit() from public, anon, authenticated;
 
--- RLS helpers: signed-in only.
+-- RLS helpers and the checks the tables use: signed-in only (a CHECK runs
+-- with the writer's own right to call it).
 revoke execute on function fin_member() from public, anon;
 revoke execute on function fin_actor() from public, anon;
-grant execute on function fin_member(), fin_actor() to authenticated;
+revoke execute on function fin_nano_ok() from public, anon;
+revoke execute on function fin_digits(text) from public, anon;
+revoke execute on function fin_no_long_numbers(text) from public, anon;
+revoke execute on function fin_short_line(text, integer) from public, anon;
+grant execute on function fin_member(), fin_actor(), fin_nano_ok(), fin_digits(text), fin_no_long_numbers(text),
+  fin_short_line(text, integer) to authenticated, service_role;
+-- nano_tables() is redefined above; the publishable key has no use for it.
+revoke execute on function nano_tables() from public, anon;
+grant execute on function nano_tables() to authenticated, service_role;
 
 comment on table fin_accounts is 'Finance: the household''s Chase and TD accounts. Last 4 digits only; balance as the bank states it. Written by Nano from alert emails (docs/finance-contract.md).';
-comment on table fin_transactions is 'Finance: every transaction, signed (negative is money out). source_ref is a SHA-256 of the email''s id, unique per account; never the email.';
+comment on table fin_transactions is 'Finance: every transaction, signed (negative is money out). source_ref is stored as the SHA-256 of the reference Nano sends (the email''s id), unique per account; never the email.';
 comment on table fin_alerts is 'Finance: charges over the line and low or overdrawn balances (raised by triggers), and Nano''s unusual flags.';
 comment on table fin_alert_seen is 'Finance: which member has seen which alert. Each member reads and writes only their own.';
-comment on table fin_settings is 'Finance: the alert lines. Changed by members with the app; read by Nano.';
+comment on table fin_settings is 'Finance: the alert lines. Changed by the owners; read by Nano.';
