@@ -9,14 +9,23 @@
 -- Finance included (the Dec 14 Finance review, B2).
 --
 -- The hatch is closed on the household's project (checked Dec 14,
--- read-only). This file makes the rule hold even if it were reopened:
+-- read-only). This file covers writes made directly to the table, through
+-- the API, and holds for them even if the hatch were reopened:
 --
 --   - only an owner, signed in as themselves, inserts or deletes profiles;
 --   - the shared sign-in may still update the cosmetic parts of a profile
 --     (name, emoji, photo, colour), as Settings has always let it;
---   - nobody but an owner changes who a profile is: its id, role,
---     auth_user_id or is_active. The household function and the SQL editor
---     (no session) are unaffected.
+--   - nobody but an owner changes who a profile is or what it reaches: its
+--     id, role, auth_user_id, is_active, slug or owe_name (which decides the
+--     Owe & Owed rows Nano answers a friend about).
+--
+-- What this file can't cover: the household function (and the SQL editor)
+-- write as the service role, with no session, so these rules don't apply to
+-- them. The function holds the same line itself since the Dec 16 change to
+-- supabase/functions/household/index.ts: the shared sign-in is nobody
+-- there, may only ask who it is, and can never add a person, set a code or
+-- change a role or a grant. That change is deployed separately (supabase
+-- functions deploy household), and must be deployed with this file.
 --
 -- Safe to run more than once. Run it after 032_finance.sql. It replaces
 -- 029's profiles_write policy, so if 029 is ever run again, run this file
@@ -43,7 +52,9 @@ begin
   if new.id is distinct from old.id
      or new.role is distinct from old.role
      or new.auth_user_id is distinct from old.auth_user_id
-     or new.is_active is distinct from old.is_active then
+     or new.is_active is distinct from old.is_active
+     or new.slug is distinct from old.slug
+     or new.owe_name is distinct from old.owe_name then
     raise exception 'Only an owner, signed in as themselves, can change who someone is';
   end if;
   return new;

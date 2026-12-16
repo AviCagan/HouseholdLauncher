@@ -157,6 +157,15 @@ create policy nano_asks_update on nano_asks for update to authenticated
   using (asked_by = current_profile_id() or (select nano_id()) is not null)
   with check (asked_by = current_profile_id() or (select nano_id()) is not null);
 
+
+drop policy if exists nano_approvals_read on nano_approvals;
+drop policy if exists nano_approvals_cancel on nano_approvals;
+create policy nano_approvals_read on nano_approvals for select to authenticated
+  using (is_owner() or (select nano_id()) is not null);
+create policy nano_approvals_cancel on nano_approvals for update to authenticated
+  using ((is_owner() or (select nano_id()) is not null) and status = 'waiting')
+  with check (status = 'cancelled');
+
 -- Then 032's own: the Finance tables and functions.
 drop table if exists fin_alert_seen, fin_alerts, fin_transactions, fin_accounts, fin_settings cascade;
 drop function if exists fin_guard(), fin_no_nano_delete(), fin_alert_fill(), fin_alert_large(), fin_alert_balance(),

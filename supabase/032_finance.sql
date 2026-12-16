@@ -38,8 +38,8 @@
 -- It also replaces parts of 029_nano.sql with Finance added: nano_tables()
 -- (the list of every app table Nano works in), nano_reach() (Finance is
 -- never reached for a friend), nano_undo() (Finance's undo rules), and the
--- read policies on nano_changes and nano_asks. If 029 is ever run again, run
--- this file again after it (and 033 after that).
+-- read policies on nano_changes, nano_asks and nano_approvals. If 029 is ever
+-- run again, run this file again after it (and 033 after that).
 --
 -- Nothing personal goes in this file: the repository is public.
 
@@ -52,8 +52,12 @@
   in, as plain 0-9, and nothing else: NFKC folds full-width, superscript,
   circled and mathematical digits into 0-9, and translate() maps every other
   script's decimal digits (Arabic-Indic, Persian, Devanagari, Bengali, Thai
-  and the rest of Unicode's decimal digit sets). Built here from the first
-  code point of each set, so no script's digits are written into this file.
+  and the rest of Unicode's decimal digit sets, to Unicode 17) and the 69
+  characters that have a digit value without being decimal digits and that
+  NFKC leaves alone (Ethiopic, double-circled, dingbat circled, Kharoshthi,
+  Rumi, Brahmi and a few others; Unicode 15.1). Built here from code points,
+  so no script's digits are written into this file. The app counts digits
+  the same way (src/apps/finance/digits.ts, checked against this list).
 */
 do $fin$
 declare
@@ -68,7 +72,16 @@ declare
     x'11730'::int, x'118E0'::int, x'11950'::int, x'11C50'::int, x'11D50'::int, x'11DA0'::int,
     x'11F50'::int, x'16A60'::int, x'16AC0'::int, x'16B50'::int, x'1D7CE'::int, x'1D7D8'::int,
     x'1D7E2'::int, x'1D7EC'::int, x'1D7F6'::int, x'1E140'::int, x'1E2F0'::int, x'1E4F0'::int,
-    x'1E950'::int, x'1FBF0'::int];
+    x'1E950'::int, x'1FBF0'::int,
+    -- Added in Unicode 16 and 17 (Garay, Myanmar Pa-O and Eastern Pwo Karen, Sunuwar,
+    -- Tolong Siki, Gurung Khema, Kirat Rai, outlined digits, Ol Onal).
+    x'10D40'::int, x'116D0'::int, x'116DA'::int, x'11BF0'::int, x'11DE0'::int, x'16130'::int,
+    x'16D70'::int, x'1CCF0'::int, x'1E5F1'::int];
+  -- Digit-valued but not decimal, and not folded by NFKC: first code point, its value, how many.
+  others int[] := array[
+    x'1369'::int, 1, 9,  x'19DA'::int, 1, 1,  x'24F5'::int, 1, 9,  x'24FF'::int, 0, 1,
+    x'2776'::int, 1, 9,  x'2780'::int, 1, 9,  x'278A'::int, 1, 9,  x'10A40'::int, 1, 4,
+    x'10E60'::int, 1, 9,  x'11052'::int, 1, 9];
   src text := '';
   dst text := '';
   b int;
@@ -77,6 +90,12 @@ begin
     for i in 0 .. 9 loop
       src := src || chr(b + i);
       dst := dst || i::text;
+    end loop;
+  end loop;
+  for k in 0 .. array_length(others, 1) / 3 - 1 loop
+    for i in 0 .. others[3 * k + 3] - 1 loop
+      src := src || chr(others[3 * k + 1] + i);
+      dst := dst || (others[3 * k + 2] + i)::text;
     end loop;
   end loop;
   execute format($f$
@@ -697,10 +716,13 @@ end $$;
     the whole row. Every other app compares the whole row, exactly as before.
   - In Finance only two things can be undone: her insert of a row (an owner
     removes it; Nano can't, fin_no_nano_delete), and her change of a
-    transaction's category (an owner, or Nano for an owner, puts it back;
-    fin_guard then records the owner as having chosen it). Balances only
-    move forward: undoing a balance, or any other Finance change, is refused
-    rather than marked undone while nothing changes.
+    transaction's category (an owner, or Nano on her own or for an owner,
+    puts it back). fin_guard records whoever did the undo as having set the
+    category: an owner's undo makes it that owner's choice, which Nano can't
+    change from then on; Nano's own undo leaves it hers, or open if the
+    category put back is none. Balances only move forward: undoing a
+    balance, or any other Finance change, is refused rather than marked
+    undone while nothing changes.
 */
 create or replace function nano_undo(change_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
@@ -770,11 +792,20 @@ begin
 end $$;
 
 /*
-  029's read policies on her change log and her requests, closed for Finance
-  (B1 in the Dec 14 review): a friend's request, or a member's own view, never
-  reads a Finance entry in nano_changes, and nobody but the owners (and Nano
-  working for them, or on her own) reads a Finance question in nano_asks.
-  Only an owner can ask a question from Finance in the first place.
+  029's read policies on her change log, her requests and her approvals,
+  closed for Finance (B1 in the Dec 14 review, M1 and L3 in the Dec 16
+  re-review):
+  - a friend's request, or a member's own view, never reads a Finance entry
+    in nano_changes;
+  - Nano acting for anyone who isn't an owner reads and answers only that
+    person's own requests in nano_asks, whatever app they came from, and none
+    from Finance. An owner's question asked from Things or Meals, and her
+    answer, can carry money too. On her own or for an owner she reads all;
+  - the same for her approval requests (nano_approvals): their summaries are
+    in her own words and can name amounts. Acting for a non-owner she reads
+    only that person's own, and approvals are only ever for an owner, so in
+    practice none;
+  - only an owner can ask a question from Finance in the first place.
 */
 drop policy if exists nano_changes_read on nano_changes;
 create policy nano_changes_read on nano_changes for select to authenticated
@@ -787,15 +818,30 @@ drop policy if exists nano_asks_insert on nano_asks;
 drop policy if exists nano_asks_update on nano_asks;
 create policy nano_asks_read on nano_asks for select to authenticated
   using (asked_by = current_profile_id()
-         or ((select nano_id()) is not null and (app_id <> 'finance' or (select fin_nano_ok()))));
+         or ((select nano_id()) is not null
+             and ((select fin_nano_ok()) or (app_id <> 'finance' and asked_by = (select nano_acting_for())))));
 create policy nano_asks_insert on nano_asks for insert to authenticated
   with check (asked_by = current_profile_id() and status = 'waiting' and answer is null
               and (app_id <> 'finance' or is_owner()));
 create policy nano_asks_update on nano_asks for update to authenticated
   using (asked_by = current_profile_id()
-         or ((select nano_id()) is not null and (app_id <> 'finance' or (select fin_nano_ok()))))
+         or ((select nano_id()) is not null
+             and ((select fin_nano_ok()) or (app_id <> 'finance' and asked_by = (select nano_acting_for())))))
   with check (asked_by = current_profile_id()
-              or ((select nano_id()) is not null and (app_id <> 'finance' or (select fin_nano_ok()))));
+              or ((select nano_id()) is not null
+                  and ((select fin_nano_ok()) or (app_id <> 'finance' and asked_by = (select nano_acting_for())))));
+
+-- L3: her approvals, the same way (029 let her read and cancel them all, whoever she acted for).
+drop policy if exists nano_approvals_read on nano_approvals;
+drop policy if exists nano_approvals_cancel on nano_approvals;
+create policy nano_approvals_read on nano_approvals for select to authenticated
+  using (is_owner()
+         or ((select nano_id()) is not null and ((select fin_nano_ok()) or asked_for = (select nano_acting_for()))));
+create policy nano_approvals_cancel on nano_approvals for update to authenticated
+  using ((is_owner()
+          or ((select nano_id()) is not null and ((select fin_nano_ok()) or asked_for = (select nano_acting_for()))))
+         and status = 'waiting')
+  with check (status = 'cancelled');
 
 -- ---------------------------------------------------------------------------
 -- 7. Realtime, grants and notes

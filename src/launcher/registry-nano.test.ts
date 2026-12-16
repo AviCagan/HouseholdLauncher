@@ -140,14 +140,26 @@ describe("Finance's rules for Nano", () => {
 
   it("closes her change log and Finance questions to a friend's request (B1)", () => {
     expect(fin).toMatch(/create policy nano_changes_read on nano_changes[\s\S]*?table_name not like 'fin\\_%' or \(select fin_nano_ok\(\)\)/)
-    expect(fin).toMatch(/create policy nano_asks_read on nano_asks[\s\S]*?app_id <> 'finance' or \(select fin_nano_ok\(\)\)/)
     expect(fin).toMatch(/create policy nano_asks_insert on nano_asks[\s\S]*?app_id <> 'finance' or is_owner\(\)/)
+  })
+
+  it("acting for a non-owner, reads and answers only that person's own requests and approvals (re-review M1, L3)", () => {
+    const own = "((select fin_nano_ok()) or (app_id <> 'finance' and asked_by = (select nano_acting_for())))"
+    const read = fin.slice(fin.indexOf('create policy nano_asks_read'), fin.indexOf(';', fin.indexOf('create policy nano_asks_read')))
+    const update = fin.slice(fin.indexOf('create policy nano_asks_update'), fin.indexOf(';', fin.indexOf('create policy nano_asks_update')))
+    expect(read).toContain(own)
+    expect(update.split(own).length - 1).toBe(2) // using and with check
+    expect(fin).toMatch(/create policy nano_approvals_read on nano_approvals[\s\S]*?\(select fin_nano_ok\(\)\) or asked_for = \(select nano_acting_for\(\)\)/)
+    expect(fin).toMatch(/create policy nano_approvals_cancel on nano_approvals[\s\S]*?\(select fin_nano_ok\(\)\) or asked_for = \(select nano_acting_for\(\)\)[\s\S]*?status = 'waiting'/)
   })
 
   it('is the owners alone (M1), and never the old shared sign-in', () => {
     expect(fin).toMatch(/create or replace function fin_member\(\) returns boolean[\s\S]*?select is_owner\(\)/)
     expect(hardening).toMatch(/create policy profiles_write on profiles for all to authenticated\s+using \(is_owner\(\)\) with check \(is_owner\(\)\)/)
     expect(hardening).toContain("raise exception 'Only an owner, signed in as themselves, can change who someone is'")
+    // ...nor its slug or Owe & Owed name (re-review L5).
+    expect(hardening).toContain('or new.slug is distinct from old.slug')
+    expect(hardening).toContain('or new.owe_name is distinct from old.owe_name then')
   })
 
   it('refuses full numbers, email text and far-future dates where a check can see them', () => {
