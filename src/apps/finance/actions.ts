@@ -4,6 +4,7 @@ import { newId, nowIso, rowKey, type TableMap } from '@/data/adapter'
 import { fire } from '@/lib/haptics'
 import type { FinAlertSeen } from '@/data/types'
 import { isCategory } from './model'
+import { shortLineProblem } from './digits'
 import { logFailure } from './log'
 import { useFinOlder } from './older'
 
@@ -72,10 +73,12 @@ export async function setCategory(id: string, category: string | null, profileId
 }
 
 export async function renameAccount(id: string, nickname: string): Promise<boolean> {
+  // The database's own rule (fin_short_line, 30), so a refusal is a clear message here, not a failed save.
   const next = nickname.trim()
-  if (!next || next.length > 30 || /\d{5,}/.test(next.replace(/[^\dA-Za-z]/g, ''))) {
+  const problem = next ? shortLineProblem(next, 30) : 'Give it a name'
+  if (problem) {
     fire('warning')
-    toast('Up to 30 letters, and no long numbers')
+    toast(problem)
     return false
   }
   fire('tap')
