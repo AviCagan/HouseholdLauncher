@@ -85,6 +85,9 @@ let iosSwitchAllowed = true
 let pulseSink: ((event: HapticEventName) => void) | null = null
 let soundSink: ((event: HapticEventName) => void) | null = null
 
+/** The member turned haptics off in Settings (the vault door test honours it too). */
+export const hapticsOff = (): boolean => intensity === 'off'
+
 export function configureHaptics(next: {
   intensity: HapticIntensity
   perEvent: Partial<Record<HapticEventName, boolean>>

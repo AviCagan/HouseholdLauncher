@@ -50,6 +50,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The vault door's rumble and thuds (VaultHapticsPlugin). @capacitor/haptics asks for it too. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!--
       Location, for "Use this phone's location" in the Calendar (sunset and

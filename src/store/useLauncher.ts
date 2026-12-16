@@ -15,6 +15,9 @@ export type Screen = { kind: 'home' } | { kind: 'app'; appId: string }
 
 export type SettingsSection = 'general' | 'apps' | 'people' | 'notifications' | 'about'
 
+/** A test screen over everything, opened from Settings › About › Labs. */
+export type Lab = 'vault'
+
 interface LauncherState {
   screen: Screen
   /** Notification centre, which overlays whatever screen you are on. */
@@ -25,6 +28,7 @@ interface LauncherState {
    * The launcher never interprets it — see `notifications.deep_link`.
    */
   pendingDeepLink: Record<string, unknown> | null
+  lab: Lab | null
 
   openApp: (appId: string, deepLink?: Record<string, unknown> | null) => void
   goHome: () => void
@@ -33,6 +37,8 @@ interface LauncherState {
   openSettings: (section: SettingsSection) => void
   closeSettings: () => void
   consumeDeepLink: () => Record<string, unknown> | null
+  openLab: (lab: Lab) => void
+  closeLab: () => void
 }
 
 export const useLauncher = create<LauncherState>((set, get) => ({
@@ -40,6 +46,7 @@ export const useLauncher = create<LauncherState>((set, get) => ({
   inboxOpen: false,
   settings: null,
   pendingDeepLink: null,
+  lab: null,
 
   openApp(appId, deepLink = null) {
     // Closing the overlays is part of opening an app: the usual way in is a
@@ -63,7 +70,11 @@ export const useLauncher = create<LauncherState>((set, get) => ({
    * background the app rather than trapping it on the home screen.
    */
   back() {
-    const { settings, inboxOpen, screen } = get()
+    const { settings, inboxOpen, screen, lab } = get()
+    if (lab) {
+      set({ lab: null })
+      return true
+    }
     if (settings) {
       set({ settings: null })
       return true
@@ -89,6 +100,14 @@ export const useLauncher = create<LauncherState>((set, get) => ({
 
   closeSettings() {
     set({ settings: null })
+  },
+
+  openLab(lab) {
+    set({ lab, settings: null, inboxOpen: false })
+  },
+
+  closeLab() {
+    set({ lab: null })
   },
 
   consumeDeepLink() {

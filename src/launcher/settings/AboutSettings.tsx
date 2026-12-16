@@ -8,6 +8,8 @@ import { isNative } from '@/lib/platform'
 import { nativeVersion } from '@/lib/build'
 import { applyNow, checkForUpdate, downloadApk, useAppUpdate, type UpdateStatus } from '@/lib/appUpdate'
 import { fire } from '@/lib/haptics'
+import { useCurrentMember } from '@/store/useMember'
+import { useLauncher } from '@/store/useLauncher'
 
 /**
  * What's actually installed and what it's talking to.
@@ -21,6 +23,10 @@ export function AboutSettings() {
   const connection = useData((s) => s.connection)
   const pending = useData((s) => s.pendingCount)
   const missing = useData((s) => s.missingTables)
+  // Owners, and a profile from before roles (Avi's and Jackie's), as Finance counts them.
+  const me = useCurrentMember()
+  const isOwner = !!me && (me.role === undefined || me.role === 'owner')
+  const openLab = useLauncher((s) => s.openLab)
 
   /*
     Android's own version, which is not the same fact as the bundle stamp
@@ -84,6 +90,25 @@ export function AboutSettings() {
         <SettingsRow title="Connection" subtitle={connectionLabel} />
         <SettingsRow title="Haptics" subtitle={HAPTIC_BACKEND_LABEL[hapticBackend()]} />
       </SettingsGroup>
+
+      {/*
+        Try-outs of things still being designed. Owners only: the vault door is
+        the front of the password vault, which is Avi's and Jackie's alone.
+      */}
+      {isOwner && (
+        <SettingsGroup label="Labs" hint="Sample data only. Nothing here is saved.">
+          <SettingsRow
+            icon="lock"
+            tint="#f2a81d"
+            title="Vault door"
+            subtitle="Try the fingerprint, the wheel and the haptics"
+            onClick={() => {
+              fire('tap')
+              openLab('vault')
+            }}
+          />
+        </SettingsGroup>
+      )}
 
       <SettingsGroup label={`Apps installed · ${APPS.length}`}>
         {APPS.map((app) => (

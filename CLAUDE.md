@@ -94,3 +94,13 @@ around that, and rolling it back are in `docs/finance-apply.md`.
   033 replaces 029's `profiles_write`, so the old shared sign-in can't make itself anyone.
 - **Expect these advisor warnings and don't "fix" them:** "Signed-In Users Can Execute SECURITY
   DEFINER Function" for `fin_member()`, `fin_actor()` and `fin_nano_ok()`.
+
+## Labs: test screens, not apps
+
+`src/labs/` holds try-outs opened from Settings › About › Labs (owners only), drawn over the whole
+launcher (`useLauncher().lab`). They are not in the app registry, have no tables and save nothing.
+
+- **Vault door** (`src/labs/vault`): the password vault's front door, in 3D (three.js, its own chunk),
+  with sample drawers only. Its haptics go through `VaultHapticsPlugin.java`, registered in
+  `MainActivity`; a copy of the app without it falls back to `@capacitor/haptics`.
+- When the real vault is built it becomes an app in the registry, with its Nano plan, like any other.

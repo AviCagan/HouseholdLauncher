@@ -1,0 +1,97 @@
+/* The vault door test (src/labs/vault). Scoped to .vlt: nothing here reaches the launcher. */
+.vlt{
+  --bg:#070806; --plate-hi:#3d4435; --plate-lo:#23281f; --edge:#0b0d09;
+  --ink:#ddd6c1; --ink-dim:#8f8c7c; --amber:#f2a81d; --ok:#4fe08a; --bad:#ef5a3c;
+  --display:"Saira Stencil One","Barlow Condensed",Impact,"Arial Narrow",sans-serif;
+  --body:"Barlow Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){.vlt *,.vlt *::before,.vlt *::after{animation:none!important;transition:none!important}}
+.vlt{position:fixed;inset:0;z-index:200;background:var(--bg);color:var(--ink);font-family:var(--body);overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;line-height:normal}
+.vlt button{font:inherit;color:inherit}
+.vlt :focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.vlt #vlt-stage{position:fixed;inset:0}
+.vlt #vlt-stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 54%,rgba(0,0,0,0) 46%,rgba(0,0,0,.5) 100%)}
+.vlt #vlt-gl{width:100%;height:100%;display:block;touch-action:none;transition:filter .5s}
+.vlt #vlt-stage.dim #vlt-gl{filter:blur(7px) brightness(.5) saturate(.85)}
+.vlt #vlt-boot{position:fixed;inset:0;display:grid;place-items:end center;padding:0 0 15vh;pointer-events:none;transition:opacity .5s}
+.vlt #vlt-boot span{font:600 14px/1 var(--body);letter-spacing:.24em;text-transform:uppercase;color:var(--ink-dim)}
+.vlt #vlt-boot.gone{opacity:0}
+.vlt #vlt-hud{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:max(12px,env(safe-area-inset-top)) 14px 12px;pointer-events:none;transition:opacity .4s}
+.vlt #vlt-hud>*{pointer-events:auto}
+.vlt .plate{display:flex;align-items:baseline;gap:8px;white-space:nowrap;padding:7px 11px 6px;border:1px solid var(--edge);border-radius:4px;
+  background:linear-gradient(180deg,var(--plate-hi),var(--plate-lo));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -2px 0 rgba(0,0,0,.45),0 5px 12px rgba(0,0,0,.6)}
+.vlt .plate b{font:400 17px/1 var(--display);letter-spacing:.08em;color:var(--amber)}
+.vlt .plate span{font:600 12px/1 var(--body);letter-spacing:.2em;color:var(--ink-dim)}
+.vlt #vlt-lockState{display:flex;align-items:center;gap:7px;font:700 12px/1 var(--body);letter-spacing:.22em;color:var(--ink)}
+.vlt .led{width:9px;height:9px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 1px #000,0 0 9px 1px var(--bad),inset 0 1px 1px rgba(255,255,255,.6)}
+.vlt .led.ok{background:var(--ok);box-shadow:0 0 0 1px #000,0 0 9px 1px var(--ok),inset 0 1px 1px rgba(255,255,255,.6)}
+.vlt .led.amb{background:var(--amber);box-shadow:0 0 0 1px #000,0 0 9px 1px var(--amber),inset 0 1px 1px rgba(255,255,255,.6)}
+.vlt .grow{flex:1}
+.vlt .hb{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--edge);cursor:pointer;
+  background:radial-gradient(circle at 35% 28%,#4a5240,#1d2119 70%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -3px 4px rgba(0,0,0,.5),0 4px 10px rgba(0,0,0,.6)}
+.vlt .hb svg{width:19px;height:19px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.vlt .hb[aria-pressed="true"] svg{stroke:var(--amber)}
+.vlt .hb .off{display:none}
+.vlt .hb[aria-pressed="false"] .off{display:inline}
+.vlt .hb[aria-pressed="false"] .on{display:none}
+.vlt #vlt-prompt{position:fixed;left:0;right:0;bottom:0;padding:0 18px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;pointer-events:none;transition:opacity .4s;
+  padding-top:26px;background:linear-gradient(180deg,rgba(7,8,6,0),rgba(7,8,6,.7) 62%)}
+.vlt #vlt-pLine{font:400 22px/1.05 var(--display);letter-spacing:.07em;color:var(--amber);text-shadow:0 0 18px rgba(242,168,29,.45),0 2px 0 #000;text-wrap:balance;min-height:24px}
+.vlt #vlt-pLine.ok{color:var(--ok);text-shadow:0 0 18px rgba(79,224,138,.5),0 2px 0 #000}
+.vlt #vlt-pLine.bad{color:var(--bad);text-shadow:0 0 18px rgba(239,90,60,.5),0 2px 0 #000}
+.vlt #vlt-pSub{font:500 15px/1.25 var(--body);letter-spacing:.06em;color:var(--ink);opacity:.86;max-width:30ch;min-height:19px}
+.vlt #vlt-pBar{display:flex;gap:5px;margin-top:2px}
+.vlt #vlt-pBar i{width:34px;height:7px;border-radius:2px;background:#191c15;box-shadow:inset 0 1px 2px #000,0 1px 0 rgba(255,255,255,.08)}
+.vlt #vlt-pBar i.on{background:var(--ok);box-shadow:0 0 10px var(--ok),inset 0 1px 0 rgba(255,255,255,.5)}
+.vlt #vlt-btnPin{pointer-events:auto;margin-top:6px;background:none;border:0;border-bottom:1px solid rgba(221,214,193,.35);padding:6px 2px 3px;font:600 13px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim);cursor:pointer}
+.vlt .hide{opacity:0!important;pointer-events:none!important}
+.vlt .hide *{pointer-events:none!important}
+.vlt #vlt-flash{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 52%,#fff3d6 0,#ffc564 22%,#b86a12 52%,#1a1206 100%)}
+.vlt #vlt-pin{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,6,4,.72);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);z-index:5}
+.vlt #vlt-pin[hidden],.vlt #vlt-home[hidden]{display:none}
+.vlt .pad{width:min(300px,86vw);padding:18px 18px 16px;border-radius:10px;border:1px solid var(--edge);
+  background:linear-gradient(180deg,#3a4132,#1e221a);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -3px 0 rgba(0,0,0,.5),0 24px 50px rgba(0,0,0,.8)}
+.vlt .pad h2{margin:0 0 4px;font:400 19px/1 var(--display);letter-spacing:.08em;color:var(--amber)}
+.vlt .pad p{margin:0 0 12px;font:500 14px/1.3 var(--body);letter-spacing:.05em;color:var(--ink-dim)}
+.vlt #vlt-pinDots{display:flex;gap:9px;justify-content:center;margin:0 0 14px;padding:11px;border-radius:6px;background:#0c0e0a;box-shadow:inset 0 2px 6px #000,0 1px 0 rgba(255,255,255,.1)}
+.vlt #vlt-pinDots i{width:13px;height:13px;border-radius:50%;background:#1c2018;box-shadow:inset 0 1px 2px #000}
+.vlt #vlt-pinDots i.on{background:var(--amber);box-shadow:0 0 10px var(--amber)}
+.vlt #vlt-pinDots.ok i{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.vlt .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.vlt .keys button{height:54px;border-radius:8px;border:1px solid var(--edge);cursor:pointer;font:700 23px/1 var(--body);letter-spacing:.04em;
+  background:linear-gradient(180deg,#4b5342,#2a2f25);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -3px 0 rgba(0,0,0,.45),0 3px 0 #0a0c08,0 6px 10px rgba(0,0,0,.5)}
+.vlt .keys button:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -1px 0 rgba(0,0,0,.45),0 1px 0 #0a0c08}
+.vlt .keys .alt{font-size:14px;letter-spacing:.14em;color:var(--ink-dim)}
+.vlt #vlt-home{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;gap:12px;padding:max(14px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));overflow-y:auto;touch-action:pan-y;
+  transform:translateY(102%);transition:transform .7s cubic-bezier(.16,.84,.3,1)}
+.vlt #vlt-home.in{transform:none}
+.vlt #vlt-home header{display:flex;align-items:center;gap:10px}
+.vlt #vlt-home .plate b{font-size:17px}
+.vlt .tag{white-space:nowrap;font:600 11px/1 var(--body);letter-spacing:.2em;color:var(--ink-dim);border:1px solid rgba(221,214,193,.25);border-radius:3px;padding:4px 6px}
+.vlt #vlt-btnLock{margin-left:auto;display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:6px;border:1px solid #2a0c05;cursor:pointer;font:700 14px/1 var(--body);letter-spacing:.18em;color:#fff1e8;
+  background:linear-gradient(180deg,#c9482c,#84250f);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -3px 0 rgba(0,0,0,.35),0 3px 0 #2a0c05,0 8px 16px rgba(0,0,0,.6)}
+.vlt #vlt-btnLock:active{transform:translateY(2px)}
+.vlt .slot{display:flex;align-items:center;gap:9px;padding:12px 13px;border-radius:6px;background:#0b0d09;box-shadow:inset 0 2px 7px #000,0 1px 0 rgba(255,255,255,.1);font:500 16px/1 var(--body);letter-spacing:.06em;color:var(--ink-dim)}
+.vlt .health{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:6px;border:1px solid var(--edge);
+  background:repeating-linear-gradient(135deg,rgba(242,168,29,.13) 0 10px,rgba(0,0,0,.2) 10px 20px),linear-gradient(180deg,#2f3528,#1c2018);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 6px 14px rgba(0,0,0,.5);font:600 14px/1 var(--body);letter-spacing:.1em;text-transform:uppercase}
+.vlt .health .sep{flex:1}
+.vlt #vlt-drawers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.vlt #vlt-drawers li{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:7px;border:1px solid var(--edge);position:relative;
+  background:linear-gradient(180deg,#454d3b 0,#333a2c 46%,#272c22 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -4px 0 rgba(0,0,0,.42),0 3px 0 #090b07,0 10px 18px rgba(0,0,0,.55);
+  transform:translateX(60px);opacity:0;transition:transform .55s cubic-bezier(.2,1.25,.4,1),opacity .3s}
+.vlt #vlt-home.in #vlt-drawers li{transform:none;opacity:1}
+.vlt #vlt-drawers .no{font:400 11px/1 var(--display);letter-spacing:.1em;color:#11140e;background:linear-gradient(180deg,#b9b29a,#8f8973);padding:5px 5px 4px;border-radius:2px;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 1px 0 #000}
+.vlt #vlt-drawers .meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.vlt #vlt-drawers .meta b{font:700 18px/1 var(--body);letter-spacing:.04em;color:var(--ink);text-shadow:0 1px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vlt #vlt-drawers .meta span{font:500 14px/1 var(--body);letter-spacing:.05em;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vlt #vlt-drawers .pull{width:54px;height:30px;border-radius:15px;border:1px solid #000;cursor:pointer;background:#0d0f0b;box-shadow:inset 0 3px 6px #000,0 1px 0 rgba(255,255,255,.14);position:relative}
+.vlt #vlt-drawers .pull::after{content:"";position:absolute;left:9px;right:9px;top:9px;height:9px;border-radius:5px;background:linear-gradient(180deg,#d7dadb,#7d8285);box-shadow:0 2px 3px #000}
+.vlt .demo{font:500 12px/1.3 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);text-align:center;margin-top:2px}
+.vlt-mount{position:absolute;inset:0}
+.vlt-loading{position:absolute;inset:0;display:grid;place-items:center;font:600 14px/1 var(--body);letter-spacing:.24em;text-transform:uppercase;color:var(--ink-dim)}

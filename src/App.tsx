@@ -52,6 +52,8 @@ const ProfileSelect = named(loadProfileSelect, 'ProfileSelect')
 const DesktopShell = named(loadDesktop, 'DesktopShell')
 const NotificationCenter = named(loadInbox, 'NotificationCenter')
 const SettingsSheet = named(loadSettings, 'SettingsSheet')
+// The vault door test (Settings › About › Labs): its own chunk, three.js and all, fetched only when opened.
+const VaultLab = named(() => import('./labs/vault/VaultLab'), 'VaultLab')
 
 /** True from the first time `value` is true. Mounts a sheet on first use and keeps it. */
 function useOnceTrue(value: boolean): boolean {
@@ -78,6 +80,7 @@ export default function App() {
   const screen = useLauncher((s) => s.screen)
   const inboxUsed = useOnceTrue(useLauncher((s) => s.inboxOpen))
   const settingsUsed = useOnceTrue(useLauncher((s) => s.settings !== null))
+  const lab = useLauncher((s) => s.lab)
   const desktop = useDesktop()
   const [boot, setBoot] = useState<Boot>('loading')
   const [bootError, setBootError] = useState<string | null>(null)
@@ -372,6 +375,9 @@ export default function App() {
         {inboxUsed && <NotificationCenter />}
         {settingsUsed && <SettingsSheet />}
       </Suspense>
+      {/* Its own boundary: suspending the one above would hide the settings
+          sheet mid-way through closing and leave it stuck on screen. */}
+      <Suspense fallback={null}>{lab === 'vault' && <VaultLab />}</Suspense>
       <PulseLayer />
       <Toaster
         // Bottom-right on a laptop, where a toast under the pointer's usual
