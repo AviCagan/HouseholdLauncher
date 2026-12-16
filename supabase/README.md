@@ -64,7 +64,7 @@ in one go, and it's safe to re-run.
 > | `024_inventory_lifetime.sql` | Inventory: lifetime warranties |
 > | `025_medschool.sql` | Med School 2028 — the plan's tasks, hours, letters, courses and practice scores. Schema only: the plan goes in through the app's Import. Grant it to its owner under **Settings → People**; it isn't shown to anyone without a grant, owners included |
 > | `032_finance.sql` | Finance — Chase and TD balances, transactions and alerts for the two owners, written by Nano from the bank alert emails ([`../docs/finance-contract.md`](../docs/finance-contract.md)). Read-only money: owners rename accounts, fix categories and mark alerts seen. Run after `031`, and again after `029` whenever that is re-run. Checklist and rollback: [`../docs/finance-apply.md`](../docs/finance-apply.md) |
-> | `033_profiles_hardening.sql` | The old shared sign-in can't insert or delete profiles, and only an owner changes a profile's role or sign-in. Run after `032`, and again after `029` (and `032`) whenever that is re-run |
+> | `033_profiles_hardening.sql` | Direct writes: the old shared sign-in can't insert or delete profiles, and only an owner changes a profile's role, sign-in, slug or Owe & Owed name. Deploy the household function with it (the shared sign-in is nobody there since Dec 16). Run after `032`, and again after `029` (and `032`) whenever that is re-run |
 >
 > Without `007`, setting a chore to repeat *yearly* fails; without `009`,
 > picking specific weekdays fails; without `006`, changing a profile photo

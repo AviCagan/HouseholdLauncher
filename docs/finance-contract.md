@@ -24,8 +24,11 @@ She uses the same contract as every other app (`029_nano.sql`):
 - **Answering Avi or Jackie: she acts for them** (`x-nano-for` or `x-nano-ask`). She reaches
   everything either way.
 - **Acting for anyone else, she reaches nothing.** That includes a member someone granted the app.
-  Finance's rows, her own change-log entries about them, and anyone's questions asked from Finance
-  all come back empty, and her writes are refused.
+  - Finance's rows and her own change-log entries about them come back empty, and her writes are
+    refused.
+  - She sees and answers **only that person's own requests**, from any app: not an owner's
+    question asked from Things or Meals, whose answer may carry money.
+  - Her approval requests aren't visible to her then either.
 - The dry run works here too: `x-nano-dry-run` checks the write in full and keeps nothing (SQLSTATE
   `NANOD`).
 
@@ -70,7 +73,8 @@ and `category_by` itself. Don't send them; anything sent for them is overwritten
 | `source_ref` | **The Gmail message id**, as is. For an email that lists more than one transaction, use `"<message id>#2"`, `"<message id>#3"` and so on for the second and later ones. One line, up to 200 characters. **The database stores only its SHA-256**, so the id itself, or anything else sent here, is never kept. |
 
 **At most 7 digits in total across `merchant` and `description` together**:
-- counted in any script (full-width, Arabic-Indic, superscript and so on are digits too);
+- counted in any script and style: full-width, Arabic-Indic, superscript, circled, Ethiopic and so
+  on are digits too;
 - however they are spaced or broken up with letters.
 
 So: no phone numbers, reference numbers, dates or times (`posted_at` holds the time), and no long
