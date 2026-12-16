@@ -23,10 +23,11 @@
   on the Calendar tile until its Today card is on screen (calendar).
 
   With --finance 1, also: right after the next launch's home screen, a tap
-  on the Finance tile until the vault shows a balance (finance) — Finance is
-  never in the saved copy, so this waits for the live load — and then a look
-  at the saved copy in IndexedDB: it must exist and hold no Finance rows
-  (financeInCopy false).
+  on the Finance tile until the vault shows a balance (finance). Finance is
+  in the saved copy (since round 2), so this needn't wait for the network.
+  Then a look at the saved copy in IndexedDB: it must exist and hold the
+  Finance rows (financeInCopy true), and the home tile's label must carry
+  no amount (tileAmount false).
 */
 import { chromium } from 'playwright'
 import http from 'node:http'
@@ -145,10 +146,11 @@ async function oneRun(browser, origin) {
     )
     calendar = (await page.evaluate(() => performance.now())) - t0
   }
-  let finance, financeInCopy, copySaved
+  let finance, financeInCopy, copySaved, tileAmount
   if (FIN) {
     const t0 = await page.evaluate(() => {
       const b = [...document.querySelectorAll('button')].find((x) => (x.getAttribute('aria-label') ?? '').startsWith('Finance'))
+      window.__finTileLabel = b.getAttribute('aria-label')
       b.click()
       return performance.now()
     })
@@ -176,9 +178,10 @@ async function oneRun(browser, origin) {
     )
     copySaved = copy.saved
     financeInCopy = copy.fin
+    tileAmount = await page.evaluate(() => /\$|\d{2,}/.test(window.__finTileLabel ?? ''))
   }
   await context.close()
-  return { first, next, calendar, finance, financeInCopy, copySaved }
+  return { first, next, calendar, finance, financeInCopy, copySaved, tileAmount }
 }
 
 const med = (xs) => {
@@ -206,13 +209,19 @@ const out = DISTS.map((dist, d) => ({
     ...(CAL ? { calendar: med(results[d].map((r) => r.calendar)) } : {}),
     ...(FIN ? { finance: med(results[d].map((r) => r.finance)) } : {}),
   },
-  ...(FIN ? { copySavedEveryRun: results[d].every((r) => r.copySaved), financeInCopyAnyRun: results[d].some((r) => r.financeInCopy) } : {}),
+  ...(FIN
+    ? {
+        copySavedEveryRun: results[d].every((r) => r.copySaved),
+        financeInCopyEveryRun: results[d].every((r) => r.financeInCopy),
+        tileAmountAnyRun: results[d].some((r) => r.tileAmount),
+      }
+    : {}),
   raw: results[d],
 }))
 if (args.out) writeFileSync(args.out, JSON.stringify(out, null, 2))
 for (const o of out) {
   console.log(
     `${path.basename(o.dist)}  latency ${LATENCY} ms  first ${o.median_ms.first} ms  next ${o.median_ms.next} ms${CAL ? `  calendar ${o.median_ms.calendar} ms` : ''}` +
-      (FIN ? `  finance ${o.median_ms.finance} ms  copy saved ${o.copySavedEveryRun}  finance in copy ${o.financeInCopyAnyRun}` : ''),
+      (FIN ? `  finance ${o.median_ms.finance} ms  copy saved ${o.copySavedEveryRun}  finance in copy ${o.financeInCopyEveryRun}  amount on tile ${o.tileAmountAnyRun}` : ''),
   )
 }
