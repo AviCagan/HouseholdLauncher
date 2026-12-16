@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
 import {
   APPROVAL_TTL_MS,
   approvalProblem,
+  callerIsOwner,
   clientAddress,
   codeProblem,
   GUESS_WINDOW_MS,
@@ -9,6 +11,8 @@ import {
   GUESSES_PER_CLIENT,
   guessWait,
   codeFormat,
+  LEGACY_ACTIONS,
+  legacyMayDo,
   makeCode,
   normaliseCode,
   waitMessage,
@@ -158,5 +162,44 @@ describe("Nano's approvals in the household function", () => {
 
   it('is never enough for actions outside the list', () => {
     expect(approvalProblem(approved(), 'close-legacy', null, now)).toMatch(/can't do that/)
+  })
+})
+
+/*
+  The old shared sign-in, in the household function (the Dec 16 Finance
+  re-review, M2). With its hatch open, any session with no profile counts as
+  it; it used to count as an owner too, which let such a session add an
+  owner or set an owner's code as the service role, past 033's rules.
+*/
+describe('the old shared sign-in, in the household function', () => {
+  const shared = { legacy: true, profile: null }
+
+  it('is never an owner, even while its hatch is open', () => {
+    expect(callerIsOwner(shared)).toBe(false)
+    expect(callerIsOwner({ legacy: false, profile: { role: 'owner' } })).toBe(true)
+    expect(callerIsOwner({ legacy: false, profile: { role: 'member' } })).toBe(false)
+    expect(callerIsOwner({ legacy: false, profile: { role: 'agent' } })).toBe(false)
+    expect(callerIsOwner({ legacy: false, profile: null })).toBe(false)
+  })
+
+  it('may only ask who it is: never add a person, set a code, change a role or grant, or close the hatch', () => {
+    expect(LEGACY_ACTIONS).toEqual(['whoami'])
+    for (const action of ['create-member', 'set-code', 'update-member', 'set-access', 'close-legacy', 'set-household-code', 'nano-code', 'nano-pair-start']) {
+      expect(legacyMayDo(action), action).toBe(false)
+    }
+    expect(legacyMayDo('whoami')).toBe(true)
+  })
+
+  it('is turned away before any action runs, and the owner check is the shared one', () => {
+    const src = readFileSync(new URL('../../supabase/functions/household/index.ts', import.meta.url), 'utf8')
+    expect(src).toContain('const isOwner = (caller: Caller) => callerIsOwner(caller)')
+    expect(src).not.toMatch(/caller\.legacy \|\| caller\.profile\?\.role === 'owner'/)
+    const guard = src.indexOf('if (caller.legacy && !legacyMayDo(action))')
+    const dispatch = src.indexOf('switch (action) {', guard)
+    const identify = src.indexOf('const caller = await identify(req)')
+    expect(guard).toBeGreaterThan(identify)
+    expect(dispatch).toBeGreaterThan(guard)
+    // Nothing before the guard but the sessionless sign-in actions and identify().
+    expect(src.slice(identify, guard)).not.toMatch(/createMember|setCode|updateMember|setAccess|closeLegacy/)
   })
 })

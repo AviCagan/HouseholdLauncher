@@ -14,6 +14,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import {
   approvalProblem,
+  callerIsOwner,
   clientAddress,
   codeProblem,
   GUESS_WINDOW_MS,
@@ -21,6 +22,7 @@ import {
   GUESSES_PER_CLIENT,
   guessWait,
   codeFormat,
+  legacyMayDo,
   makeCode,
   normaliseCode,
   waitMessage,
@@ -117,11 +119,12 @@ interface Caller {
 /**
  * Work out who is calling, from the Authorization header they sent.
  *
- * The legacy branch is the bootstrap path and it is deliberately narrow: it
- * only exists while `household_settings.legacy_auth_enabled` is true, and the
- * settings screen turns that off once real codes are handed out. Without it
- * there is no first move — assigning the first code needs an owner session,
- * and getting an owner session needs a code that only that call can create.
+ * The legacy branch recognises the old shared sign-in (a session with no
+ * profile) while `household_settings.legacy_auth_enabled` is true, so
+ * `whoami` can tell the app to sign in as someone. It is nobody here: it is
+ * never an owner (callerIsOwner) and may ask nothing but `whoami`
+ * (legacyMayDo). The first owner gets in through `pick`, with the old PIN as
+ * the household code, which needs no owner session.
  */
 async function identify(req: Request): Promise<Caller | null> {
   const header = req.headers.get('Authorization') ?? ''
@@ -159,7 +162,7 @@ async function identify(req: Request): Promise<Caller | null> {
   return null
 }
 
-const isOwner = (caller: Caller) => caller.legacy || caller.profile?.role === 'owner'
+const isOwner = (caller: Caller) => callerIsOwner(caller)
 const isNano = (caller: Caller) => caller.profile?.role === 'agent'
 const MEMBER_ROLES = ['owner', 'member', 'guest']
 
@@ -928,6 +931,11 @@ Deno.serve(async (req: Request) => {
 
   const caller = await identify(req)
   if (!caller) return json({ error: 'Sign in first' }, 401)
+
+  // The old shared sign-in is nobody: it may ask who it is, and nothing else.
+  if (caller.legacy && !legacyMayDo(action)) {
+    return json({ error: 'Sign in as yourself first: the old shared sign-in can only ask who it is' }, 403)
+  }
 
   // Nano gets the owner actions only through an approval; everything else
   // below refuses her by role.

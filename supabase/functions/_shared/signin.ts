@@ -205,3 +205,35 @@ export function approvalProblem(
   }
   return null
 }
+
+// --- who may act as an owner -------------------------------------------------
+
+/** The parts of a caller these rules look at. */
+export interface CallerShape {
+  /** True for the old shared sign-in (a session with no profile, while the hatch is open). */
+  legacy: boolean
+  profile: { role: string } | null
+}
+
+/**
+ * An owner, signed in as themselves.
+ *
+ * The old shared sign-in is never one, even while its hatch is open. It used
+ * to count as an owner here, for the bootstrap; that has gone through `pick`
+ * (the old PIN as the household code, then the owner's own name) since
+ * 030_household_code.sql, and leaving it in let any session with no profile
+ * add an owner or set an owner's code while the hatch was open (the Dec 16
+ * Finance re-review, M2).
+ */
+export function callerIsOwner(caller: CallerShape): boolean {
+  return !caller.legacy && caller.profile?.role === 'owner'
+}
+
+/**
+ * What the old shared sign-in may still ask of the household function: who
+ * it is, so the app can send it to sign in as someone. Nothing that changes
+ * anything.
+ */
+export const LEGACY_ACTIONS: readonly string[] = ['whoami']
+
+export const legacyMayDo = (action: string): boolean => LEGACY_ACTIONS.includes(action)
