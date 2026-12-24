@@ -1,0 +1,139 @@
+name: Release
+
+# Signs a finished build and puts it out: the Android app on the "latest"
+# release, the web app on Pages. It builds nothing. The build is made from the
+# source, elsewhere, and comes here unsigned as one commit on the branch
+# `unsigned`: app-unsigned.apk and the folder web.
+#
+# It starts when next.json changes on this branch, and by nothing else:
+#
+#   {"number": 68, "files": "<the commit on unsigned>", "publish": false}
+#
+# publish false signs it and checks the signature, and throws it away: a try.
+#
+# Only whoever may write here can change that file. A pull request starts
+# nothing, and gets no secret. The key is in one step of one job, which can't
+# publish; the job that publishes never sees the key. Every action from outside
+# this file is named by its commit.
+on:
+  push:
+    branches: [claude/household-launcher-app-dc15ox, main]
+    paths: [next.json]
+
+permissions: {}
+
+# One after the other, and never cut off halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  look:
+    if: github.repository == 'AviCagan/HouseholdLauncher'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      number: ${{ steps.look.outputs.number }}
+      files: ${{ steps.look.outputs.files }}
+      sha256: ${{ steps.look.outputs.sha256 }}
+      publish: ${{ steps.look.outputs.publish }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: The files, and whether they may go out
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/look.sh
+
+  sign:
+    needs: look
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: The same files again
+        env:
+          FILES: ${{ needs.look.outputs.files }}
+          SHA256: ${{ needs.look.outputs.sha256 }}
+        run: bash scripts/files.sh "$FILES" "$SHA256"
+      - name: Sign
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash scripts/sign.sh files/app-unsigned.apk out/app-release.apk
+      - name: Will the phones take it
+        env:
+          NUMBER: ${{ needs.look.outputs.number }}
+        run: bash scripts/check-apk.sh out/app-release.apk "$NUMBER"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: needs.look.outputs.publish == 'true'
+        with:
+          name: signed
+          path: out/app-release.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [look, sign]
+    if: needs.look.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: signed
+          path: out
+      - name: Put it on the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.look.outputs.number }}
+        run: |
+          bash scripts/check-apk.sh out/app-release.apk "$NUMBER"
+          bash scripts/publish.sh out
+
+  web:
+    needs: [look, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: The web app, as Pages wants it
+        env:
+          FILES: ${{ needs.look.outputs.files }}
+          SHA256: ${{ needs.look.outputs.sha256 }}
+        run: |
+          bash scripts/files.sh "$FILES" "$SHA256"
+          tar --dereference --hard-dereference --directory files/web -cf artifact.tar .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: github-pages
+          path: artifact.tar
+          if-no-files-found: error
+          retention-days: 1
+      - id: pages
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
