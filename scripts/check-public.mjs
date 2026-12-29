@@ -16,6 +16,13 @@ import { fileURLToPath } from 'node:url'
  */
 
 const ALLOWED = /\.(html|js|css|json|webmanifest|svg|png|webp|woff2?)$/
+/**
+ * And pdf.js's own fonts, for a PDF that names one of the fourteen every reader has and doesn't bring it. By their names, in their
+ * folder: these fourteen and no other font. They are the files of the package `pdfjs-dist`, under standard_fonts.
+ */
+const PDF_FONTS = /^pdf\/(Foxit(Dingbats|Symbol|(Fixed|Serif)(Bold)?(Italic)?)\.pfb|LiberationSans-(Regular|Bold|Italic|BoldItalic)\.ttf)$/
+/** The licences of those fonts and of pdf.js's two readers for scanned pages, which have to go wherever those go. All four by name. */
+const PDF_LICENCES = /^pdf\/LICENSE_(FOXIT|LIBERATION|JBIG2|OPENJPEG)$/
 const TEXT = /\.(html|js|css|json|webmanifest|svg)$/
 
 const NOT_IN_TEXT = [
@@ -49,8 +56,8 @@ export function problemsIn(folder) {
   if (!files.includes('index.html')) return ['index.html is missing: this is not a build']
   const out = []
   for (const file of files) {
-    if (!ALLOWED.test(file)) out.push(`${file}: not a kind of file the app is made of`)
-    if (!TEXT.test(file)) continue
+    if (!ALLOWED.test(file) && !PDF_FONTS.test(file) && !PDF_LICENCES.test(file)) out.push(`${file}: not a kind of file the app is made of`)
+    if (!TEXT.test(file) && !PDF_LICENCES.test(file)) continue
     const text = readFileSync(path.join(folder, file), 'utf8')
     for (const [what, pattern] of NOT_IN_TEXT) if (pattern.test(text)) out.push(`${file}: ${what}`)
     if (hasPrivilegedJwt(text)) out.push(`${file}: a key that is not the public one`)

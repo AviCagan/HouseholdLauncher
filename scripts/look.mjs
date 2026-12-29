@@ -44,6 +44,9 @@ export function numberProblem(number, live, before) {
   return ''
 }
 
+/** Said, and no reason to stop, because it may be meant: phones only take an update over the air that was built for the native part they have. */
+export const otherNative = (live, stamp) => { const was = parse(live)?.native, is = parse(stamp)?.native; return was && was !== is ? `its native part (${is}) is another one than in the build that is out (${was}): phones get this one only as an app that is installed` : '' }
+
 /** aapt2's answers about the app, in plain words. */
 export function readBadging(text) {
   const p = /^package: name='([^']*)' versionCode='(\d+)' versionName='([^']*)'/m.exec(text)
@@ -150,6 +153,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   } else if (what === 'files' && whole(Number(number))) {
     const found = look(at, Number(number), publish === 'true')
     if (found.length > 0) stop(found)
+    const other = otherNative(process.env.LIVE, readFileSync(path.join(at, 'web/build.json'), 'utf8'))
+    if (other) console.log(`::warning::Build ${number}: ${other}`)
     console.log(`Build ${number}: the app and nothing else.`)
   } else {
     console.error('usage: look.mjs next <next.json> | files <folder> <number> <publish>')
