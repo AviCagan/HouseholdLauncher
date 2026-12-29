@@ -1,0 +1,1 @@
+import{PDFDocument as e}from"./es-qc4fsIMP.js";var t=72/200;async function n(n){let r=await e.create({updateMetadata:!1});for(let e of n){let n=[e.width*t,e.height*t];r.addPage(n).drawImage(await r.embedJpg(e.jpeg),{x:0,y:0,width:n[0],height:n[1]})}return await r.save()}export{n as bind};
