@@ -1,0 +1,1 @@
+function e(e,t){let n=t??{};console.error(`[${e}]`,typeof n.code==`string`?n.code:``,typeof n.message==`string`?n.message:`write failed`)}export{e as t};
