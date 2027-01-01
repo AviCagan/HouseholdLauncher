@@ -1,0 +1,1 @@
+import{a as e,c as t,i as n,l as r,n as i,r as a,s as o,t as s}from"./dist-CkUsbbRX.js";function c(){let c=i(`household-vault`,`keys`),l=i(`household-vault-items`,`items`);return{keys:{get:t=>e(t,c),set:(e,t)=>o(e,t,c),many:e=>t(e,c),del:e=>a(e,c),clear:()=>s(c)},records:{all:()=>r(l),put:e=>t(e.map(e=>[e.id,e]),l),del:e=>n(e,l),clear:()=>s(l)}}}export{c as t};
