@@ -1,0 +1,1 @@
+function e(e,t,n=[]){let r={},i=Object.keys(t),a=n=>JSON.stringify(e[n]??null)===JSON.stringify(t[n]??null);for(let e of i)a(e)||(r[e]=t[e]);for(let e of n)if(e.some(e=>e in r))for(let n of e)i.includes(n)&&(r[n]=t[n]);return r}var t=e=>Object.keys(e).length===0;export{t as n,e as t};
